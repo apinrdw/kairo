@@ -1,13 +1,32 @@
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq, exists, inArray, sql } from "drizzle-orm"
+import { productNotFound } from "./products"
 import { fail, ok } from "./result"
-import { categories } from "./schema"
+import { categories, productCategories, products } from "./schema"
 import { slugify } from "./slug"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
 
 export type Category = { id: string; slug: string; name: string }
 
+/** Storefront and Admin: every Category, by name. */
+export function listCategories(db: CatalogDb): Promise<Category[]> {
+  return db.select().from(categories).orderBy(asc(categories.name))
+}
+
 export function categoryCommands(db: CatalogDb) {
+  function findProductCategories(productId: string): Promise<Category[]> {
+    return db
+      .select({
+        id: categories.id,
+        slug: categories.slug,
+        name: categories.name,
+      })
+      .from(productCategories)
+      .innerJoin(categories, eq(categories.id, productCategories.categoryId))
+      .where(eq(productCategories.productId, productId))
+      .orderBy(asc(categories.name))
+  }
+
   return {
     /** Staff: create a Category. Its slug comes from the name and must be unique. */
     async createCategory(input: { name: string }): Promise<Result<Category>> {
@@ -60,9 +79,48 @@ export function categoryCommands(db: CatalogDb) {
       return deleted ? ok(deleted) : notFound(input.id)
     },
 
-    /** Storefront and Admin: every Category, by name. */
-    async listCategories(): Promise<Category[]> {
-      return db.select().from(categories).orderBy(asc(categories.name))
+    /**
+     * Staff: set the Categories a Product is in, replacing the old set.
+     * Unknown Category ids are skipped.
+     */
+    async setProductCategories(input: {
+      productId: string
+      categoryIds: string[]
+    }): Promise<Result<Category[]>> {
+      const product = db
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.id, input.productId))
+
+      // One batch (ADR 0002): the new set is inserted only while the
+      // Product exists, so a deleted Product leaves no rows behind.
+      const [found] = await db.batch([
+        product,
+        db
+          .delete(productCategories)
+          .where(eq(productCategories.productId, input.productId)),
+        db
+          .insert(productCategories)
+          .select(
+            db
+              .select({
+                productId: sql<string>`${input.productId}`.as("productId"),
+                categoryId: categories.id,
+              })
+              .from(categories)
+              .where(
+                and(inArray(categories.id, input.categoryIds), exists(product))
+              )
+          )
+          .onConflictDoNothing(),
+      ])
+      if (found.length === 0) return productNotFound(input.productId)
+      return ok(await findProductCategories(input.productId))
+    },
+
+    /** Admin: the Categories a Product is in, by name. */
+    listProductCategories(input: { productId: string }): Promise<Category[]> {
+      return findProductCategories(input.productId)
     },
   }
 }

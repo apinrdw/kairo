@@ -1,7 +1,5 @@
-import { and, asc, eq, exists, inArray, isNotNull, sql } from "drizzle-orm"
+import { and, asc, eq, isNotNull } from "drizzle-orm"
 import { isBuyable, isSoldOut } from "./availability"
-import { productNotFound } from "./products"
-import { ok } from "./result"
 import { imageColumns } from "./gallery"
 import {
   categories,
@@ -13,22 +11,8 @@ import {
 import type { Category } from "./categories"
 import type { CatalogDb } from "./db"
 import type { ProductImage } from "./gallery"
-import type { Result } from "./result"
 
-export function listingCommands(db: CatalogDb) {
-  function findProductCategories(productId: string): Promise<Category[]> {
-    return db
-      .select({
-        id: categories.id,
-        slug: categories.slug,
-        name: categories.name,
-      })
-      .from(productCategories)
-      .innerJoin(categories, eq(categories.id, productCategories.categoryId))
-      .where(eq(productCategories.productId, productId))
-      .orderBy(asc(categories.name))
-  }
-
+export function categoryPageQueries(db: CatalogDb) {
   /** The first gallery image of each Published Product in a Category. */
   async function firstImages(categoryId: string) {
     const rows = await db
@@ -46,7 +30,7 @@ export function listingCommands(db: CatalogDb) {
         )
       )
       .orderBy(asc(productImages.position), asc(productImages.id))
-    const first = new Map<string, ListingImage>()
+    const first = new Map<string, CategoryPageImage>()
     for (const { productId, id: _, ...image } of rows) {
       if (!first.has(productId)) first.set(productId, image)
     }
@@ -54,50 +38,6 @@ export function listingCommands(db: CatalogDb) {
   }
 
   return {
-    /**
-     * Staff: set the Categories a Product is in, replacing the old set.
-     * Unknown Category ids are skipped.
-     */
-    async setProductCategories(input: {
-      productId: string
-      categoryIds: string[]
-    }): Promise<Result<Category[]>> {
-      const product = db
-        .select({ id: products.id })
-        .from(products)
-        .where(eq(products.id, input.productId))
-
-      // One batch (ADR 0002): the new set is inserted only while the
-      // Product exists, so a deleted Product leaves no rows behind.
-      const [found] = await db.batch([
-        product,
-        db
-          .delete(productCategories)
-          .where(eq(productCategories.productId, input.productId)),
-        db
-          .insert(productCategories)
-          .select(
-            db
-              .select({
-                productId: sql<string>`${input.productId}`.as("productId"),
-                categoryId: categories.id,
-              })
-              .from(categories)
-              .where(
-                and(inArray(categories.id, input.categoryIds), exists(product))
-              )
-          )
-          .onConflictDoNothing(),
-      ])
-      if (found.length === 0) return productNotFound(input.productId)
-      return ok(await findProductCategories(input.productId))
-    },
-
-    /** Admin: the Categories a Product is in, by name. */
-    listProductCategories(input: { productId: string }): Promise<Category[]> {
-      return findProductCategories(input.productId)
-    },
-
     /**
      * Storefront: a Category with its Published Products, sorted. Draft and
      * Archived Products are left out. Null for an unknown Category.
@@ -180,8 +120,8 @@ export function listingCommands(db: CatalogDb) {
 
 export type CategorySort = "newest" | "price-asc" | "price-desc"
 
-/** One Product as a Category page lists it. */
-export type ListingEntry = {
+/** One Product as a Category page shows it. */
+export type CategoryPageProduct = {
   slug: string
   name: string
   /** The lowest price the Product can be bought at, in whole rupiah. */
@@ -189,14 +129,17 @@ export type ListingEntry = {
   /** The Compare-at price of the Variant with that price, if it has one. */
   compareAtPrice: number | null
   /** The first gallery image, shown as a thumbnail; null without images. */
-  image: ListingImage | null
+  image: CategoryPageImage | null
   /** Every Variant is Unavailable or out of Stock. Sold out entries come last. */
   soldOut: boolean
 }
 
-export type ListingImage = Omit<ProductImage, "id">
+export type CategoryPageImage = Omit<ProductImage, "id">
 
-export type CategoryPage = { category: Category; products: ListingEntry[] }
+export type CategoryPage = {
+  category: Category
+  products: CategoryPageProduct[]
+}
 
 type PricedVariant = {
   price: number | null

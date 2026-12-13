@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts",
     "./format": "./src/format.ts",
+    "./storefront": "./src/storefront.ts",
     "./images": "./src/image-delivery.ts"
   },
   "scripts": {

@@ -2,7 +2,11 @@ import { useState } from "react"
 import { createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
 import { imageUrl } from "@workspace/catalog/images"
-import type { Option, PageVariant, ProductImage } from "@workspace/catalog"
+import type {
+  Option,
+  PageVariant,
+  ProductImage,
+} from "@workspace/catalog/storefront"
 import type { ImageDelivery } from "@workspace/catalog/images"
 import { getProductPage } from "@/server/products"
 

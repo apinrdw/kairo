@@ -1,14 +1,18 @@
 import { categoryCommands } from "./categories"
 import { connect } from "./db"
 import { imageCommands } from "./images"
-import { listingCommands } from "./listings"
 import { optionCommands } from "./options"
 import { productCommands } from "./products"
 import { storefrontQueries } from "./storefront"
 import { variantCommands } from "./variants"
 
 export type { Category } from "./categories"
-export type { CategoryPage, CategorySort, ListingEntry } from "./listings"
+export type {
+  CategoryPage,
+  CategoryPageImage,
+  CategoryPageProduct,
+  CategorySort,
+} from "./category-page"
 export type { ProductImage } from "./gallery"
 export type { Option, OptionValue } from "./options"
 export type { Product, ProductDetail } from "./products"
@@ -32,7 +36,6 @@ export function createCatalog(d1: D1Database, images?: R2Bucket) {
     ...optionCommands(db),
     ...variantCommands(db),
     ...storefrontQueries(db),
-    ...listingCommands(db),
   }
 }
 

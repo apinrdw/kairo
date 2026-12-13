@@ -1,5 +1,8 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
 import { isOutOfStock, isSoldOut } from "./availability"
+import { listCategories } from "./categories"
+import { categoryPageQueries } from "./category-page"
+import { connect } from "./db"
 import { findImages } from "./gallery"
 import { findOptions } from "./options"
 import { products, variants } from "./schema"
@@ -44,8 +47,30 @@ export type ProductPage = {
   images: ProductImage[]
 }
 
+export type { Category } from "./categories"
+export type {
+  CategoryPage,
+  CategoryPageImage,
+  CategoryPageProduct,
+  CategorySort,
+} from "./category-page"
+export type { ProductImage } from "./gallery"
+export type { Option, OptionValue } from "./options"
+
+/**
+ * The Storefront's read-only catalog: only what shoppers see, so no Staff
+ * command ships in (or is reachable from) the Storefront (ADR 0001).
+ * Create one per request: `createStorefrontCatalog(env.DB)`.
+ */
+export function createStorefrontCatalog(d1: D1Database) {
+  return storefrontQueries(connect(d1))
+}
+
 export function storefrontQueries(db: CatalogDb) {
   return {
+    /** Every Category, by name. */
+    listCategories: () => listCategories(db),
+    ...categoryPageQueries(db),
     /**
      * Storefront: a Product page by slug. Published and Archived Products
      * have one (Archived marked unavailable); a Draft is never found.

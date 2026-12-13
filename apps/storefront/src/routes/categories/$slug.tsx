@@ -1,7 +1,10 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
 import { imageUrl } from "@workspace/catalog/images"
-import type { CategorySort, ListingEntry } from "@workspace/catalog"
+import type {
+  CategoryPageProduct,
+  CategorySort,
+} from "@workspace/catalog/storefront"
 import type { ImageDelivery } from "@workspace/catalog/images"
 import { getCategoryPage } from "@/server/categories"
 
@@ -76,7 +79,10 @@ function CategoryPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {products.map((product) => (
             <li key={product.slug}>
-              <ListedProduct product={product} imageDelivery={imageDelivery} />
+              <CategoryPageCard
+                product={product}
+                imageDelivery={imageDelivery}
+              />
             </li>
           ))}
         </ul>
@@ -85,11 +91,11 @@ function CategoryPage() {
   )
 }
 
-function ListedProduct({
+function CategoryPageCard({
   product,
   imageDelivery,
 }: {
-  product: ListingEntry
+  product: CategoryPageProduct
   imageDelivery: ImageDelivery
 }) {
   const { image } = product
