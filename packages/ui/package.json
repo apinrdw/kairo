@@ -24,6 +24,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4",
     "@tanstack/eslint-config": "^0.5.0",
+    "@tanstack/react-router": "^1.171.0",
     "@turbo/gen": "^2.11.13",
     "@types/node": "^22",
     "@types/react": "^19",
@@ -36,6 +37,10 @@
     "./globals.css": "./src/styles/globals.css",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
-    "./hooks/*": "./src/hooks/*.ts"
+    "./hooks/*": "./src/hooks/*.ts",
+    "./root-route": "./src/root-route.tsx"
+  },
+  "peerDependencies": {
+    "@tanstack/react-router": "^1.171.0"
   }
 }
