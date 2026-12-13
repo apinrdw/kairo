@@ -1,13 +1,21 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "37c2f042-bfe7-498e-8302-85c83415024e",
+  "id": "b032b3ff-71a7-41f1-b996-df10aba8cc59",
   "prevIds": [
     "dafb6537-0b48-4086-8f81-3c8ce6f17035"
   ],
   "ddl": [
     {
       "name": "categories",
+      "entityType": "tables"
+    },
+    {
+      "name": "products",
+      "entityType": "tables"
+    },
+    {
+      "name": "variants",
       "entityType": "tables"
     },
     {
@@ -50,6 +58,166 @@
       "table": "categories",
       "name": "name",
       "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "slug",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "description",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "createdAt",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "updatedAt",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "products",
+      "name": "publishedAt",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "productId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "price",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "compareAtPrice",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "fulfilment",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'physical'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "stock",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "available",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "variants",
+      "name": "createdAt",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -457,6 +625,20 @@
       "entityType": "columns"
     },
     {
+      "table": "variants",
+      "name": "variants_product_id",
+      "columns": [
+        {
+          "value": "productId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "account",
       "name": "account_userId_idx",
       "columns": [
@@ -499,6 +681,21 @@
       "entityType": "indexes"
     },
     {
+      "table": "variants",
+      "name": "fk_variants_productId_products_id_fk",
+      "columns": [
+        "productId"
+      ],
+      "tableTo": "products",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "account",
       "name": "fk_account_user_id_user_id_fk",
       "columns": [
@@ -531,6 +728,24 @@
     {
       "table": "categories",
       "name": "categories_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "products",
+      "name": "products_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "variants",
+      "name": "variants_pk",
       "columns": [
         "id"
       ],
@@ -583,6 +798,15 @@
       "entityType": "uniques"
     },
     {
+      "table": "products",
+      "name": "products_slug_unique",
+      "columns": [
+        "slug"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
       "table": "session",
       "name": "session_token_unique",
       "columns": [
@@ -599,6 +823,18 @@
       ],
       "nameExplicit": false,
       "entityType": "uniques"
+    },
+    {
+      "table": "products",
+      "name": "products_status",
+      "value": "\"status\" in ('draft', 'published', 'archived')",
+      "entityType": "checks"
+    },
+    {
+      "table": "variants",
+      "name": "variants_fulfilment",
+      "value": "\"fulfilment\" in ('physical', 'digital')",
+      "entityType": "checks"
     }
   ],
   "renames": []
