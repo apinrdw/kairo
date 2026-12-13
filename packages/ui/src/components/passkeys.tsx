@@ -99,6 +99,34 @@ export function Passkeys({
   )
 }
 
+/**
+ * A passkey as someone's first second factor (the Admin's setup wizard and Staff
+ * invitations): adds a passkey for the signed-in person, then signs in with it, since
+ * the session that enrolled it proved no factor yet. Two browser prompts.
+ */
+export function usePasskeyEnrollment(
+  client: Pick<PasskeyClient, "passkey"> & {
+    signIn: { passkey: (o: { autoFill: boolean }) => Promise<unknown> }
+  },
+  onSignedIn: () => unknown
+) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function enroll() {
+    setBusy(true)
+    setError(null)
+    const failure =
+      errorOf(await client.passkey.addPasskey({ name: deviceName() })) ??
+      errorOf(await client.signIn.passkey({ autoFill: false }))
+    setBusy(false)
+    if (!failure) await onSignedIn()
+    else if (!isCancelled(failure)) {
+      setError(failure.message ?? "Couldn't set up the passkey.")
+    }
+  }
+  return { error, busy, enroll }
+}
+
 /** A label that helps people tell their passkeys apart, e.g. "Mac" or "iPhone". */
 function deviceName() {
   const ua = navigator.userAgent

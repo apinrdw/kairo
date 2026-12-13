@@ -8,7 +8,7 @@ import {
   FormMessage,
 } from "@workspace/ui/components/auth-form"
 import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
-import { EnrollTotp } from "@/components/enroll-totp"
+import { EnrollSecondFactor } from "@/components/enroll-second-factor"
 import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
@@ -67,7 +67,10 @@ function SignIn() {
 
   if (enrollment) {
     return (
-      <EnrollTotp onEnrolled={enter} hasPassword={enrollment.hasPassword} />
+      <EnrollSecondFactor
+        onEnrolled={enter}
+        hasPassword={enrollment.hasPassword}
+      />
     )
   }
 

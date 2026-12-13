@@ -7,7 +7,8 @@ import {
   Field,
   FormMessage,
 } from "@workspace/ui/components/auth-form"
-import { EnrollTotp } from "@/components/enroll-totp"
+import { EnrollSecondFactor } from "@/components/enroll-second-factor"
+import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
 import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
@@ -37,7 +38,8 @@ const CLOSED: Record<string, { title: string; body: string }> = {
 }
 
 /**
- * A Staff invitation link: sign in or sign up with the invited email, enroll TOTP,
+ * A Staff invitation link: sign in or sign up with the invited email, enroll TOTP or
+ * a passkey,
  * then accept to turn the Staff role on. The server checks every step again.
  */
 function Invitation() {
@@ -69,7 +71,9 @@ function Invitation() {
     return <WrongAccount email={invitation.email} onSignedOut={refresh} />
   }
   if (data.stage === "enroll") {
-    return <EnrollTotp onEnrolled={refresh} hasPassword={data.hasPassword} />
+    return (
+      <EnrollSecondFactor onEnrolled={refresh} hasPassword={data.hasPassword} />
+    )
   }
   if (stage === "accept") {
     return <Accept token={token} role={invitation.role} />
@@ -90,7 +94,6 @@ function SignInOrUp({
   onSignedIn: () => Promise<void>
 }) {
   const { error, pending, run } = useAuthAction()
-  const { error: googleError } = Route.useSearch()
   const [mode, setMode] = useState<"sign-up" | "sign-in" | "code">("sign-up")
   const [checkEmail, setCheckEmail] = useState(false)
 
@@ -182,6 +185,29 @@ function SignInOrUp({
       >
         {signingUp ? "I already have an Account" : "Create a new Account"}
       </Button>
+      <ExistingAccountSignIn
+        token={token}
+        onSignedIn={onSignedIn}
+        disabled={pending}
+      />
+    </AuthPage>
+  )
+}
+
+/** Sign-in methods for an Account that already exists: Google, or an Admin passkey. */
+function ExistingAccountSignIn({
+  token,
+  onSignedIn,
+  disabled,
+}: {
+  token: string
+  onSignedIn: () => Promise<void>
+  disabled: boolean
+}) {
+  const { error: googleError } = Route.useSearch()
+  const passkey = usePasskeySignIn(adminAuthClient, onSignedIn)
+  return (
+    <>
       {/* Google signs in to an existing Account only; it never creates one. */}
       {googleError && (
         <FormMessage>
@@ -194,7 +220,15 @@ function SignInOrUp({
         callbackURL={`/invitations/${token}`}
         errorCallbackURL={`/invitations/${token}`}
       />
-    </AuthPage>
+      {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
+      <Button
+        variant="outline"
+        disabled={disabled}
+        onClick={() => void passkey.signIn(false)}
+      >
+        Sign in with a passkey
+      </Button>
+    </>
   )
 }
 

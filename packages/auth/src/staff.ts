@@ -111,6 +111,7 @@ export async function enrollmentNeeded(
   return { hasPassword: accounts.some((a) => a.providerId === "credential") }
 }
 
+export { hasFactor } from "./factor-guard"
 export { hasOwner } from "./setup"
 export { hasPermission } from "./access"
 export { listAuditEvents } from "./audit"

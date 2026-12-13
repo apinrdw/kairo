@@ -7,6 +7,7 @@ import {
 } from "better-auth/api"
 import * as z from "zod"
 import { auditStatement } from "./audit"
+import { hasFactor } from "./factor-guard"
 import { createPasswordAccount } from "./new-account"
 import { timingSafeEqual } from "node:crypto"
 
@@ -99,15 +100,17 @@ export function setupPlugin({
         async (ctx) => {
           await guard(ctx.body.setupToken)
           const { session, user } = ctx.context.session
+          // The first factor is TOTP or a passkey (spec 0001), and this session
+          // must have proved it (a passkey enrollee signs in with the passkey).
           const ready =
             (session as { app?: string }).app === "admin" &&
-            !(session as { mfaPending?: boolean }).mfaPending &&
+            (session as { mfaPending?: boolean }).mfaPending === false &&
             user.emailVerified &&
-            (user as { twoFactorEnabled?: boolean }).twoFactorEnabled
+            (await hasFactor(db, user.id))
           if (!ready) {
             throw new APIError("FORBIDDEN", {
               code: "SECOND_FACTOR_REQUIRED",
-              message: "Verify your email and enroll TOTP first.",
+              message: "Verify your email and enroll TOTP or a passkey first.",
             })
           }
           // One batch (atomic on D1): grant Owner only if still no Owner exists, and write

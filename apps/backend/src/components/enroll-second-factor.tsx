@@ -7,15 +7,18 @@ import {
   Field,
   FormMessage,
 } from "@workspace/ui/components/auth-form"
+import { usePasskeyEnrollment } from "@workspace/ui/components/passkeys"
 import { TotpCodeForm } from "./totp-code-form"
 import { useAuthAction } from "./use-auth-action"
 
 /**
- * Enrolls TOTP for the signed-in Account (setup wizard, Staff invitations): password
- * (skipped for an Account without one, e.g. Google only), then the QR code and backup
- * codes, then a code to confirm. Every Staff role sees the backup codes first.
+ * Enrolls the signed-in Account's first second factor (setup wizard, Staff
+ * invitations, after an Owner reset the factors), TOTP or a passkey (spec 0001).
+ * TOTP: password (skipped for an Account without one, e.g. Google only), then the QR
+ * code and backup codes, then a code to confirm; every Staff role sees the backup
+ * codes. Passkey: add one, then sign in with it.
  */
-export function EnrollTotp({
+export function EnrollSecondFactor({
   onEnrolled,
   hasPassword = true,
 }: {
@@ -23,6 +26,7 @@ export function EnrollTotp({
   hasPassword?: boolean
 }) {
   const { error, pending, run } = useAuthAction()
+  const passkey = usePasskeyEnrollment(adminAuthClient, onEnrolled)
   const [secret, setSecret] = useState<{
     totpURI: string
     backupCodes: Array<string>
@@ -49,9 +53,13 @@ export function EnrollTotp({
     return (
       <AuthPage title="Turn on two-factor sign-in">
         <p className="text-sm">
-          The Admin needs a code from an authenticator app at every sign-in.
-          {hasPassword && " Confirm your password to start."}
+          The Admin needs a second factor at every sign-in: a code from an
+          authenticator app, or a passkey.
         </p>
+        <h2 className="font-medium">Authenticator app</h2>
+        {hasPassword && (
+          <p className="text-sm">Confirm your password to start.</p>
+        )}
         <form className="flex flex-col gap-4" onSubmit={onPassword}>
           {hasPassword && (
             <Field
@@ -62,10 +70,23 @@ export function EnrollTotp({
             />
           )}
           {error && <FormMessage>{error}</FormMessage>}
-          <Button type="submit" disabled={pending}>
-            Continue
+          <Button type="submit" disabled={pending || passkey.busy}>
+            Set up an authenticator app
           </Button>
         </form>
+        <h2 className="font-medium">Passkey</h2>
+        <p className="text-sm">
+          Use your fingerprint, face or screen lock instead. Your browser asks
+          twice: once to create the passkey, once to sign in with it.
+        </p>
+        {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
+        <Button
+          variant="outline"
+          disabled={pending || passkey.busy}
+          onClick={() => void passkey.enroll()}
+        >
+          Use a passkey
+        </Button>
       </AuthPage>
     )
   }
