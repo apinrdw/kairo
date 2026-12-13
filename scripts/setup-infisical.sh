@@ -232,7 +232,8 @@ put_secrets() {
 
 # script_tag WORKER prints the Worker's script tag, which Workers Builds uses.
 script_tag() {
-  npx cf workers scripts search 2>/dev/null |
+  # Filter by name: the unfiltered search returns only its first page (10).
+  npx cf workers scripts search --name "$1" 2>/dev/null |
     node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const w=JSON.parse(s).find(x=>x.script_name===process.argv[1]);if(!w)process.exit(1);console.log(w.id)})' "$1"
 }
 
