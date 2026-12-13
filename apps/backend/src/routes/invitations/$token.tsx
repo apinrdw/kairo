@@ -51,7 +51,8 @@ function Invitation() {
     return (
       <AuthPage title="Invitation not found">
         <p>
-          This Staff invitation link isn't valid. Check that you copied all of it.
+          This Staff invitation link isn't valid. Check that you copied all of
+          it.
         </p>
       </AuthPage>
     )
@@ -140,7 +141,11 @@ function SignInOrUp({
   if (mode === "code") {
     return (
       <AuthPage title="Enter your code">
-        <TotpCodeForm submitLabel="Verify" onVerified={onSignedIn} />
+        <TotpCodeForm
+          submitLabel="Verify"
+          onVerified={onSignedIn}
+          allowBackupCode
+        />
       </AuthPage>
     )
   }

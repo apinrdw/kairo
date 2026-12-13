@@ -74,7 +74,7 @@ function SignIn() {
   if (step === "totp") {
     return (
       <AuthPage title="Enter your code">
-        <TotpCodeForm submitLabel="Verify" onVerified={enter} />
+        <TotpCodeForm submitLabel="Verify" onVerified={enter} allowBackupCode />
       </AuthPage>
     )
   }

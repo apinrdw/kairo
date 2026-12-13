@@ -167,6 +167,26 @@ describe("Admin sign-in", () => {
     expect(cookieFrom(verify)).toBe("")
   })
 
+  it("accepts a backup code instead of the TOTP code, each code once", async () => {
+    const admin = adminApp()
+    const { owner, backupCodes } = await setUpOwner(admin)
+    const backupSignIn = async () => {
+      const signIn = await admin.post("/sign-in/email", owner)
+      return admin.post(
+        "/two-factor/verify-backup-code",
+        { code: backupCodes[0] },
+        cookieFrom(signIn, "two_factor")
+      )
+    }
+
+    const first = await backupSignIn()
+    expect(await access(admin, cookieFrom(first))).toMatchObject({ ok: true })
+
+    const reused = await backupSignIn()
+    expect(reused.status).toBe(401)
+    expect(cookieFrom(reused)).toBe("")
+  })
+
   it("leaves the Storefront signing the Owner in without TOTP", async () => {
     const admin = adminApp()
     const { owner } = await setUpOwner(admin)
