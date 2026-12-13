@@ -1,19 +1,16 @@
-import { useState } from "react"
-import type { FormEvent } from "react"
 import { Link, createFileRoute, notFound } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
-import { Input } from "@workspace/ui/components/input"
-import { formatPrice } from "@workspace/catalog/format"
-import type { Fulfilment, ProductStatus, Variant } from "@workspace/catalog"
+import type { ProductStatus } from "@workspace/catalog"
 import {
   changeProductStatus,
   getProduct,
   updateProduct,
-  updateVariant,
 } from "@/server/products"
 import { useCommand } from "@/lib/use-command"
-import type { RunCommand } from "@/lib/use-command"
-import { Field, ProductDetailsForm } from "@/components/product-details-form"
+import { ProductDetailsForm } from "@/components/product-details-form"
+import { OptionsEditor } from "@/components/options-editor"
+import { PricingForm } from "@/components/variant-pricing-form"
+import { VariantsEditor } from "@/components/variants-editor"
 import { StatusBadge } from "@/components/status-badge"
 
 export const Route = createFileRoute("/products/$id")({
@@ -35,8 +32,9 @@ const moves: { to: ProductStatus; label: string }[] = [
 function ProductScreen() {
   const product = Route.useLoaderData()
   const { error, run } = useCommand()
-  // This screen edits a simple Product: its one default Variant.
-  const variant = product.variants.at(0)
+  // A Product with no Options has one default Variant and no pickers.
+  const defaultVariant =
+    product.options.length === 0 ? product.variants.at(0) : undefined
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 p-6">
@@ -90,105 +88,32 @@ function ProductScreen() {
         />
       </section>
 
-      {variant && (
+      <section aria-labelledby="options" className="flex flex-col gap-3">
+        <h2 id="options" className="text-lg font-medium">
+          Options
+        </h2>
+        <OptionsEditor product={product} run={run} />
+      </section>
+
+      {defaultVariant ? (
         <section aria-labelledby="pricing" className="flex flex-col gap-3">
           <h2 id="pricing" className="text-lg font-medium">
             Price and Stock
           </h2>
-          <PricingForm variant={variant} run={run} />
+          <PricingForm
+            key={defaultVariant.id}
+            variant={defaultVariant}
+            run={run}
+          />
+        </section>
+      ) : (
+        <section aria-labelledby="variants" className="flex flex-col gap-3">
+          <h2 id="variants" className="text-lg font-medium">
+            Variants
+          </h2>
+          <VariantsEditor product={product} run={run} />
         </section>
       )}
     </main>
-  )
-}
-
-const amount = (n: number | null) => (n === null ? "" : String(n))
-const amountOrNull = (text: string) => (text.trim() ? Number(text) : null)
-
-function PricingForm({ variant, run }: { variant: Variant; run: RunCommand }) {
-  const [price, setPrice] = useState(amount(variant.price))
-  const [compareAtPrice, setCompareAtPrice] = useState(
-    amount(variant.compareAtPrice)
-  )
-  const [fulfilment, setFulfilment] = useState<Fulfilment>(variant.fulfilment)
-  const [stock, setStock] = useState(amount(variant.stock))
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    await run(() =>
-      updateVariant({
-        data: {
-          id: variant.id,
-          price: Number(price),
-          compareAtPrice: amountOrNull(compareAtPrice),
-          fulfilment,
-          stock: fulfilment === "digital" ? null : amountOrNull(stock),
-        },
-      })
-    )
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <Field
-        label="Price (Rp)"
-        hint={
-          variant.price === null ? "Not set yet" : formatPrice(variant.price)
-        }
-      >
-        <Input
-          required
-          type="number"
-          min={0}
-          step={1}
-          value={price}
-          onChange={(event) => setPrice(event.target.value)}
-        />
-      </Field>
-      <Field
-        label="Compare-at price (Rp)"
-        hint="Optional, higher than the price."
-      >
-        <Input
-          type="number"
-          min={0}
-          step={1}
-          value={compareAtPrice}
-          onChange={(event) => setCompareAtPrice(event.target.value)}
-        />
-      </Field>
-      <fieldset className="flex flex-col gap-1 text-sm">
-        <legend className="mb-1 font-medium">Fulfilment</legend>
-        {(["physical", "digital"] as const).map((option) => (
-          <label key={option} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="fulfilment"
-              value={option}
-              checked={fulfilment === option}
-              onChange={() => setFulfilment(option)}
-            />
-            {option === "physical"
-              ? "Physical (shipped)"
-              : "Digital (no Stock)"}
-          </label>
-        ))}
-      </fieldset>
-      {fulfilment === "physical" && (
-        <Field label="Stock">
-          <Input
-            required
-            type="number"
-            min={0}
-            step={1}
-            value={stock}
-            onChange={(event) => setStock(event.target.value)}
-          />
-        </Field>
-      )}
-      <Button type="submit" className="self-start">
-        Save price and Stock
-      </Button>
-    </form>
   )
 }

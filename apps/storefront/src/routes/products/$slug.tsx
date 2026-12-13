@@ -1,6 +1,7 @@
+import { useState } from "react"
 import { createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
-import type { PageVariant } from "@workspace/catalog"
+import type { Option, PageVariant } from "@workspace/catalog"
 import { getProductPage } from "@/server/products"
 
 export const Route = createFileRoute("/products/$slug")({
@@ -19,8 +20,9 @@ export const Route = createFileRoute("/products/$slug")({
 
 function ProductPage() {
   const product = Route.useLoaderData()
-  // A simple Product has one Variant; Option pickers come later.
-  const variant = product.variants.at(0)
+  const [variantId, setVariantId] = useState(product.variants.at(0)?.id)
+  const variant =
+    product.variants.find((v) => v.id === variantId) ?? product.variants.at(0)
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
@@ -36,7 +38,23 @@ function ProductPage() {
         )}
       </div>
 
-      {variant && <VariantPrice variant={variant} />}
+      {variant && (
+        <>
+          <VariantPrice variant={variant} />
+          {product.options.map((option, index) => (
+            <OptionPicker
+              key={option.id}
+              option={option}
+              chosen={variant.optionValueIds[index]}
+              onChoose={(valueId) =>
+                setVariantId(
+                  variantChosen(product.variants, variant, index, valueId)?.id
+                )
+              }
+            />
+          ))}
+        </>
+      )}
 
       {product.description && (
         <p className="leading-relaxed whitespace-pre-line">
@@ -44,6 +62,60 @@ function ProductPage() {
         </p>
       )}
     </main>
+  )
+}
+
+/**
+ * The Variant a shopper gets by choosing `valueId` for the Option at
+ * `index`: the one with the other values kept if it exists, otherwise the
+ * first Variant with that value.
+ */
+function variantChosen(
+  variants: PageVariant[],
+  current: PageVariant,
+  index: number,
+  valueId: string
+) {
+  const wanted = current.optionValueIds.map((id, i) =>
+    i === index ? valueId : id
+  )
+  return (
+    variants.find((v) => v.optionValueIds.every((id, i) => id === wanted[i])) ??
+    variants.find((v) => v.optionValueIds[index] === valueId)
+  )
+}
+
+function OptionPicker({
+  option,
+  chosen,
+  onChoose,
+}: {
+  option: Option
+  chosen: string | undefined
+  onChoose: (valueId: string) => void
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{option.name}</legend>
+      <div className="flex flex-wrap gap-2">
+        {option.values.map((value) => (
+          <label
+            key={value.id}
+            className="cursor-pointer rounded-lg border px-3 py-1.5 text-sm has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+          >
+            <input
+              type="radio"
+              name={option.id}
+              value={value.id}
+              checked={value.id === chosen}
+              onChange={() => onChoose(value.id)}
+              className="sr-only"
+            />
+            {value.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
