@@ -159,6 +159,77 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           return ctx.json({ userId })
         }
       ),
+
+      /**
+       * Deletes another Staff member's TOTP secret, backup codes and Admin passkeys, and
+       * ends their Admin sessions. With no factor left, their next Admin sign-in gives a
+       * pending session that can only enroll one (factorManagementGuard).
+       */
+      resetStaffFactors: createAuthEndpoint(
+        "/staff/members/reset-factors",
+        {
+          method: "POST",
+          body: z.object({ userId: z.string() }),
+          use: [sessionMiddleware],
+        },
+        async (ctx) => {
+          const owner = requireStaff(
+            ctx.context.session,
+            { staff: ["reset-factors"] },
+            { fresh: true }
+          )
+          const { userId } = ctx.body
+          if (userId === owner.user.id) {
+            throw new APIError("FORBIDDEN", {
+              code: "OWN_FACTORS",
+              message:
+                "You can't reset your own second factors. Ask another Owner.",
+            })
+          }
+          const member = await findStaffMember(db, userId)
+          const eventId = crypto.randomUUID()
+          // Every deletion runs only once the event exists, so a reset is recorded
+          // exactly when it happens: never if the person stopped being Staff meanwhile.
+          const recorded =
+            "EXISTS (SELECT 1 FROM staff_audit_event WHERE id = ?2)"
+          const [cleared] = await db.batch([
+            db
+              .prepare(
+                `UPDATE user SET two_factor_enabled = 0, updated_at = ?3
+                 WHERE id = ?1 AND role = ?2`
+              )
+              .bind(userId, member.role, Date.now()),
+            db
+              .prepare(
+                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
+                 SELECT ?1, ?2, 'factors.reset', ?3, ?4, ?5 WHERE changes() = 1`
+              )
+              .bind(
+                eventId,
+                owner.user.id,
+                userId,
+                member.email,
+                JSON.stringify({ role: member.role })
+              ),
+            ...["two_factor", "admin_passkey"].map((table) =>
+              db
+                .prepare(
+                  `DELETE FROM ${table} WHERE user_id = ?1 AND ${recorded}`
+                )
+                .bind(userId, eventId)
+            ),
+            db
+              .prepare(
+                `DELETE FROM session WHERE app = 'admin' AND user_id = ?1 AND ${recorded}`
+              )
+              .bind(userId, eventId),
+          ])
+          if (cleared.meta.changes !== 1) {
+            throw await refusal(db, userId, member.role)
+          }
+          return ctx.json({ userId })
+        }
+      ),
     },
   } satisfies BetterAuthPlugin
 }

@@ -8,9 +8,11 @@ import {
   FormMessage,
 } from "@workspace/ui/components/auth-form"
 import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
+import { EnrollTotp } from "@/components/enroll-totp"
 import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
+import { getEnrollment } from "@/server/staff"
 
 export const Route = createFileRoute("/sign-in")({
   // step=totp: Google sign-in came back and the TOTP code is next.
@@ -21,16 +23,23 @@ export const Route = createFileRoute("/sign-in")({
     ...(search.step === "totp" ? { step: "totp" } : {}),
     ...(typeof search.error === "string" ? { error: search.error } : {}),
   }),
+  // A Staff member signed in without any second factor (Google, or after an Owner
+  // reset their factors) enrolls one here.
+  loader: () => getEnrollment(),
   component: SignIn,
 })
 
 /**
  * Admin sign-in: email + password or Google, then the TOTP code from an
- * authenticator app; or a passkey alone.
+ * authenticator app; or a passkey alone. A Staff member with no second factor left
+ * (an Owner reset them) enrolls TOTP after the password instead.
  */
 function SignIn() {
   const router = useRouter()
   const search = Route.useSearch()
+  const [enrollment, setEnrollment] = useState<{
+    hasPassword: boolean
+  } | null>(Route.useLoaderData())
   const [step, setStep] = useState<"password" | "totp">(
     search.step ?? "password"
   )
@@ -50,8 +59,16 @@ function SignIn() {
       })
     )
     if (result.error) return
-    if ("twoFactorRedirect" in result.data) setStep("totp")
+    if ("twoFactorRedirect" in result.data) return setStep("totp")
+    const needed = await getEnrollment()
+    if (needed) setEnrollment(needed)
     else await enter()
+  }
+
+  if (enrollment) {
+    return (
+      <EnrollTotp onEnrolled={enter} hasPassword={enrollment.hasPassword} />
+    )
   }
 
   if (step === "totp") {
