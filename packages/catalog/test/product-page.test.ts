@@ -17,6 +17,7 @@ describe("The Storefront Product page", () => {
       name: "The Novel",
       description: "A long story.",
       unavailable: false,
+      soldOut: false,
       options: [],
       variants: [
         {
@@ -24,6 +25,7 @@ describe("The Storefront Product page", () => {
           price: 150_000,
           compareAtPrice: 200_000,
           fulfilment: "digital",
+          outOfStock: false,
           optionValueIds: [],
         },
       ],
@@ -98,6 +100,7 @@ describe("The Storefront Product page", () => {
         price: 100_000,
         compareAtPrice: null,
         fulfilment: "physical",
+        outOfStock: false,
         optionValueIds: [s, red],
       },
       {
@@ -105,6 +108,7 @@ describe("The Storefront Product page", () => {
         price: 120_000,
         compareAtPrice: 150_000,
         fulfilment: "digital",
+        outOfStock: false,
         optionValueIds: [m, red],
       },
     ])

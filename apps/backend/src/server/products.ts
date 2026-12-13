@@ -45,3 +45,7 @@ export const updateVariant = createServerFn({ method: "POST" })
     })
   )
   .handler(({ context, data }) => context.catalog.updateVariant(data))
+
+export const setVariantAvailability = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), available: z.boolean() }))
+  .handler(({ context, data }) => context.catalog.setVariantAvailability(data))

@@ -99,6 +99,11 @@ function ListedProduct({ product }: { product: ListingEntry }) {
             {formatPrice(product.compareAtPrice)}
           </s>
         )}
+        {product.soldOut && (
+          <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+            Sold out
+          </span>
+        )}
       </span>
     </Link>
   )

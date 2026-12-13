@@ -12,6 +12,7 @@ import { ProductDetailsForm } from "@/components/product-details-form"
 import { OptionsEditor } from "@/components/options-editor"
 import { PricingForm } from "@/components/variant-pricing-form"
 import { VariantsEditor } from "@/components/variants-editor"
+import { VariantAvailability } from "@/components/variant-availability"
 import { StatusBadge } from "@/components/status-badge"
 import { ProductCategoriesForm } from "@/components/product-categories-form"
 
@@ -106,6 +107,7 @@ function ProductScreen() {
           <h2 id="pricing" className="text-lg font-medium">
             Price and Stock
           </h2>
+          <VariantAvailability variant={defaultVariant} run={run} />
           <PricingForm
             key={defaultVariant.id}
             variant={defaultVariant}

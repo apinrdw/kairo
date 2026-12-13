@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
+import { isOutOfStock, isSoldOut } from "./availability"
 import { findOptions } from "./options"
 import { products, variants } from "./schema"
 import { findCombinations } from "./variants"
@@ -6,12 +7,17 @@ import type { CatalogDb } from "./db"
 import type { Option } from "./options"
 import type { Fulfilment } from "./variants"
 
-/** A Variant as shoppers see it: only available Variants with a price. */
+/**
+ * A Variant as shoppers see it: only available Variants with a price
+ * (Unavailable Variants are left out).
+ */
 export type PageVariant = {
   id: string
   price: number
   compareAtPrice: number | null
   fulfilment: Fulfilment
+  /** A Physical Variant with no Stock: shown greyed out, can't be chosen. */
+  outOfStock: boolean
   /** One value id per Option of the page, in Option order. */
   optionValueIds: string[]
 }
@@ -22,6 +28,8 @@ export type ProductPage = {
   description: string
   /** True for an Archived Product: its page loads but it can't be bought. */
   unavailable: boolean
+  /** Published, but every Variant is Unavailable or out of Stock. */
+  soldOut: boolean
   /**
    * One picker per Option, in the order Staff chose, with only the values
    * some offered Variant has. Empty for a Product with no Options.
@@ -60,6 +68,8 @@ export function storefrontQueries(db: CatalogDb) {
           price: variants.price,
           compareAtPrice: variants.compareAtPrice,
           fulfilment: variants.fulfilment,
+          stock: variants.stock,
+          available: variants.available,
         })
         .from(variants)
         .where(
@@ -75,16 +85,18 @@ export function storefrontQueries(db: CatalogDb) {
         findCombinations(db, product.id),
       ])
 
-      const offered: PageVariant[] = rows.flatMap(({ price, ...variant }) =>
-        price === null
-          ? []
-          : [
-              {
-                ...variant,
-                price,
-                optionValueIds: combinations.get(variant.id) ?? [],
-              },
-            ]
+      const offered: PageVariant[] = rows.flatMap(
+        ({ price, stock, available: _, ...variant }) =>
+          price === null
+            ? []
+            : [
+                {
+                  ...variant,
+                  price,
+                  outOfStock: isOutOfStock({ ...variant, stock }),
+                  optionValueIds: combinations.get(variant.id) ?? [],
+                },
+              ]
       )
       const offeredValues = new Set(offered.flatMap((v) => v.optionValueIds))
 
@@ -93,6 +105,7 @@ export function storefrontQueries(db: CatalogDb) {
         name: product.name,
         description: product.description,
         unavailable: product.status === "archived",
+        soldOut: product.status === "published" && isSoldOut(rows),
         options: allOptions.map((option) => ({
           ...option,
           values: option.values.filter((value) => offeredValues.has(value.id)),
