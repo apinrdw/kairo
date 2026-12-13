@@ -6,16 +6,37 @@ export type ImageFormat = {
   height: number
 }
 
+/** Enough for any PNG or WebP header, and most JPEGs. */
+const FIRST_READ_BYTES = 64 * 1024
+
+/**
+ * Like `readImageFormat`, but reads only the start of the file. A JPEG's
+ * frame header can sit behind large metadata, so for a JPEG the read grows
+ * until the header turns up or the file ends.
+ */
+export async function readImageFormatOf(
+  file: Blob
+): Promise<ImageFormat | undefined> {
+  for (let length = FIRST_READ_BYTES; ; length *= 4) {
+    const head = new Uint8Array(await file.slice(0, length).arrayBuffer())
+    const format = readImageFormat(head)
+    if (format || length >= file.size || !startsWith(head, JPEG_SIGNATURE)) {
+      return format
+    }
+  }
+}
+
 /**
  * Reads the format and pixel size from a JPEG, PNG or WebP header.
  * Undefined for anything else, including a truncated or corrupt header.
  */
-export function readImageFormat(bytes: Uint8Array): ImageFormat | undefined {
+function readImageFormat(bytes: Uint8Array): ImageFormat | undefined {
   const size = readPng(bytes) ?? readJpeg(bytes) ?? readWebp(bytes)
   return size && size.width > 0 && size.height > 0 ? size : undefined
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff]
 
 function readPng(bytes: Uint8Array): ImageFormat | undefined {
   // Signature, then the IHDR chunk: length, "IHDR", width, height (big-endian).
@@ -33,7 +54,7 @@ function readPng(bytes: Uint8Array): ImageFormat | undefined {
 }
 
 function readJpeg(bytes: Uint8Array): ImageFormat | undefined {
-  if (!startsWith(bytes, [0xff, 0xd8, 0xff])) return undefined
+  if (!startsWith(bytes, JPEG_SIGNATURE)) return undefined
   const view = viewOf(bytes)
   const frame = findStartOfFrame(view)
   if (frame === undefined || frame + 9 > bytes.length) return undefined

@@ -6,6 +6,7 @@ import {
   extendedWebp,
   gif,
   jpeg,
+  jpegWithLargeMetadata,
   losslessWebp,
   png,
   webp,
@@ -81,6 +82,23 @@ describe("Uploading Product images", () => {
       expect(original.headers.get("content-type")).toBe(type)
     }
   )
+
+  it("finds the size of a JPEG behind large metadata and stores it whole", async () => {
+    const product = await draftProduct()
+    const file = jpegWithLargeMetadata()
+
+    const added = succeeded(
+      await catalog().addProductImage({ productId: product.id, file })
+    )
+
+    expect(added).toMatchObject({ width: 4, height: 3 })
+    const original = await localImageResponse(env.IMAGES_BUCKET, added.key, {
+      local: true,
+    })
+    expect(new Uint8Array(await original.arrayBuffer())).toEqual(
+      new Uint8Array(await file.arrayBuffer())
+    )
+  })
 
   it("adds each upload at the end of the gallery", async () => {
     const product = await draftProduct()

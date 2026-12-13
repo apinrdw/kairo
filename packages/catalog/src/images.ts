@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm"
 import { imageColumns, requireBucket } from "./gallery"
-import { readImageFormat } from "./image-format"
+import { readImageFormatOf } from "./image-format"
 import { nextPosition, reorder, sameMembers } from "./positions"
 import { productNotFound } from "./products"
 import { fail, ok } from "./result"
@@ -32,8 +32,8 @@ export function imageCommands(db: CatalogDb, bucket: R2Bucket | undefined) {
           message: "Images can be 10 MB at most.",
         })
       }
-      const bytes = new Uint8Array(await input.file.arrayBuffer())
-      const format = readImageFormat(bytes)
+      // Only the header is read here; the rest streams straight into R2.
+      const format = await readImageFormatOf(input.file)
       if (!format) {
         return fail({
           code: "unsupported-image",
@@ -49,9 +49,14 @@ export function imageCommands(db: CatalogDb, bucket: R2Bucket | undefined) {
         height: format.height,
         alt: input.alt?.trim() ?? "",
       }
-      await imagesBucket().put(image.key, bytes, {
-        httpMetadata: { contentType: format.type },
-      })
+      // R2 needs the length of a streamed body up front.
+      const body = new FixedLengthStream(input.file.size)
+      await Promise.all([
+        input.file.stream().pipeTo(body.writable),
+        imagesBucket().put(image.key, body.readable, {
+          httpMetadata: { contentType: format.type },
+        }),
+      ])
 
       const inserted = await db
         .insert(productImages)
