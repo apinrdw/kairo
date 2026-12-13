@@ -3,12 +3,16 @@ import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { verifyEmail } from "@workspace/email"
 import { setupPlugin } from "./setup"
+import { socialSecondFactor } from "./social-second-factor"
 import { emailSender, sharedOptions } from "./shared"
 import type { AuthDeps, AuthEnv } from "./shared"
 
 export interface AdminAuthEnv extends AuthEnv {
   /** Worker secret the setup wizard asks for before it creates the first Owner. */
   ADMIN_SETUP_TOKEN: string
+  /** The same Google OAuth client as the Storefront (see docs/google-oauth.md). */
+  GOOGLE_CLIENT_ID: string
+  GOOGLE_CLIENT_SECRET: string
 }
 
 const HOUR = 60 * 60
@@ -75,6 +79,23 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
       disableSignUp: true,
       requireEmailVerification: true,
     },
+    account: {
+      accountLinking: {
+        enabled: true,
+        // Same rule as the Storefront: both sides must have proved the email.
+        // Google is deliberately NOT a trusted provider (see storefront.ts).
+        requireLocalEmailVerified: true,
+      },
+    },
+    socialProviders: {
+      google: {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        prompt: "select_account",
+        // Staff join through the setup wizard or invitations, never a Google sign-in.
+        disableSignUp: true,
+      },
+    },
     emailVerification: {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
@@ -87,6 +108,8 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
         issuer: "Kairo Admin",
         backupCodeOptions: { amount: 10 },
       }),
+      // After twoFactor(): Google sign-ins get the same TOTP challenge as passwords.
+      socialSecondFactor(),
       setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
       // Must stay last: lets auth.api calls in server functions set cookies.
       tanstackStartCookies(),
