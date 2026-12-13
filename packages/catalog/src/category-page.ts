@@ -8,6 +8,7 @@ import {
   products,
   variants,
 } from "./schema"
+import type { VariantForSale } from "./availability"
 import type { Category } from "./categories"
 import type { CatalogDb } from "./db"
 import type { ProductImage } from "./gallery"
@@ -141,13 +142,7 @@ export type CategoryPage = {
   products: CategoryPageProduct[]
 }
 
-type PricedVariant = {
-  price: number | null
-  compareAtPrice: number | null
-  fulfilment: "physical" | "digital"
-  stock: number | null
-  available: boolean
-}
+type PricedVariant = VariantForSale & { compareAtPrice: number | null }
 
 /**
  * The cheapest Variant a shopper can buy now (available, priced, not out of

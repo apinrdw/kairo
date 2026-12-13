@@ -11,6 +11,17 @@ import { Field } from "@/components/product-details-form"
 const amount = (n: number | null) => (n === null ? "" : String(n))
 const amountOrNull = (text: string) => (text.trim() ? Number(text) : null)
 
+// Keyed by the catalog's Fulfilment type, so a new fulfilment won't compile
+// until it has a label here (the client can't import the schema itself).
+const fulfilmentLabels: Record<Fulfilment, string> = {
+  physical: "Physical (shipped)",
+  digital: "Digital (no Stock)",
+}
+const fulfilmentOptions = Object.entries(fulfilmentLabels) as [
+  Fulfilment,
+  string,
+][]
+
 /** Price, Compare-at price, fulfilment and Stock of one Variant. */
 export function PricingForm({
   variant,
@@ -72,7 +83,7 @@ export function PricingForm({
       </Field>
       <fieldset className="flex flex-col gap-1 text-sm">
         <legend className="mb-1 font-medium">Fulfilment</legend>
-        {(["physical", "digital"] as const).map((option) => (
+        {fulfilmentOptions.map(([option, label]) => (
           <label key={option} className="flex items-center gap-2">
             <input
               type="radio"
@@ -81,9 +92,7 @@ export function PricingForm({
               checked={fulfilment === option}
               onChange={() => setFulfilment(option)}
             />
-            {option === "physical"
-              ? "Physical (shipped)"
-              : "Digital (no Stock)"}
+            {label}
           </label>
         ))}
       </fieldset>

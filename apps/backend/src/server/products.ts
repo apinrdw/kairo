@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import { fulfilments, productStatuses } from "@workspace/catalog"
 
 // Thin server functions: validate the input shape, then delegate to the
 // catalog package, which owns every rule (prices, Stock, status changes).
 // `context.catalog` comes from the global staffOnly middleware (src/start.ts),
 // which refuses the call unless a Staff member is signed in.
 
-const status = z.enum(["draft", "published", "archived"])
+const status = z.enum(productStatuses)
 
 const productDetails = z.object({
   name: z.string(),
@@ -44,7 +45,7 @@ export const updateVariant = createServerFn({ method: "POST" })
       id: z.string(),
       price: z.number(),
       compareAtPrice: z.number().nullable(),
-      fulfilment: z.enum(["physical", "digital"]),
+      fulfilment: z.enum(fulfilments),
       stock: z.number().nullable(),
     })
   )
