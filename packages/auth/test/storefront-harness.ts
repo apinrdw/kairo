@@ -5,19 +5,20 @@ import { createStorefrontAuth } from "../src/storefront"
 
 export const ORIGIN = "http://localhost:3000"
 
-export function setup() {
+/** A Storefront instance driven through its HTTP handler, with a captured outbox. */
+export function setup(origin = ORIGIN) {
   const outbox: Array<EmailMessage> = []
   const auth = createStorefrontAuth(
-    { ...env, BETTER_AUTH_URL: ORIGIN },
+    { ...env, BETTER_AUTH_URL: origin },
     { sendEmail: async (message) => void outbox.push(message) }
   )
   const post = (path: string, body: unknown, headers: HeadersInit = {}) =>
     auth.handler(
-      new Request(`${ORIGIN}/api/auth${path}`, {
+      new Request(`${origin}/api/auth${path}`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: ORIGIN,
+          origin,
           ...headers,
         },
         body: JSON.stringify(body),
@@ -25,8 +26,10 @@ export function setup() {
     )
   const get = (url: string, headers: HeadersInit = {}) =>
     auth.handler(new Request(url, { headers }))
-  return { auth, outbox, post, get }
+  return { auth, outbox, origin, post, get }
 }
+
+export type Storefront = ReturnType<typeof setup>
 
 export function verificationLink(message: EmailMessage) {
   const link = /https?:\/\/\S+/.exec(message.text)?.[0]
@@ -34,8 +37,9 @@ export function verificationLink(message: EmailMessage) {
   return link
 }
 
+/** Signs up a new Customer, verifies their email and signs in; returns the session cookie. */
 export async function verifiedSignIn(
-  ctx: ReturnType<typeof setup>,
+  ctx: Storefront,
   overrides: Partial<ReturnType<typeof shopper>> = {}
 ) {
   const { name, email, password } = { ...shopper(), ...overrides }
@@ -45,7 +49,7 @@ export async function verifiedSignIn(
 }
 
 export async function signInCookie(
-  ctx: ReturnType<typeof setup>,
+  ctx: Storefront,
   email: string,
   password: string
 ) {
@@ -56,17 +60,14 @@ export async function signInCookie(
 }
 
 /** Asks for a reset and follows the emailed link to the token it hands the reset page. */
-export async function requestResetToken(
-  ctx: ReturnType<typeof setup>,
-  email: string
-) {
+export async function requestResetToken(ctx: Storefront, email: string) {
   ctx.outbox.length = 0
   await ctx.post("/request-password-reset", {
     email,
     redirectTo: "/reset-password",
   })
   const link = await ctx.get(verificationLink(ctx.outbox[0]))
-  const location = new URL(link.headers.get("location") ?? "", ORIGIN)
+  const location = new URL(link.headers.get("location") ?? "", ctx.origin)
   expect(location.pathname).toBe("/reset-password")
   const token = location.searchParams.get("token")
   if (!token) throw new Error(`reset link gave no token: ${location.href}`)
@@ -79,8 +80,10 @@ export interface SessionBody {
 }
 
 /** What GET /get-session returns for a cookie, as the browser sees it. */
-export async function getSession(ctx: ReturnType<typeof setup>, cookie: string) {
-  const response = await ctx.get(`${ORIGIN}/api/auth/get-session`, { cookie })
+export async function getSession(ctx: Storefront, cookie: string) {
+  const response = await ctx.get(`${ctx.origin}/api/auth/get-session`, {
+    cookie,
+  })
   return response.json<SessionBody | null>()
 }
 
@@ -92,6 +95,6 @@ export const DAY = 24 * 60 * 60 * 1000
 let counter = 0
 export const shopper = () => ({
   name: "Sam Shopper",
-  email: `sam${++counter}@example.com`,
+  email: `sam${++counter}-${crypto.randomUUID()}@example.com`,
   password: "correct horse battery staple",
 })

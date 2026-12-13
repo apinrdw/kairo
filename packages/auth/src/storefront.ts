@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { resetPasswordEmail, verifyEmail } from "@workspace/email"
+import { storefrontPasskey } from "./passkey"
 import { emailSender, sharedOptions } from "./shared"
 import type { AuthDeps, AuthEnv } from "./shared"
 
@@ -13,7 +14,7 @@ export interface StorefrontAuthEnv extends AuthEnv {
 const HOUR = 60 * 60
 const DAY = 24 * HOUR
 
-/** The Storefront's Better Auth instance: Customer sign-up and sign-in. */
+/** The Storefront's Better Auth instance: Customer sign-up and sign-in, by password, Google or passkey. */
 export function createStorefrontAuth(env: StorefrontAuthEnv, deps: AuthDeps = {}) {
   const shared = sharedOptions(env, "storefront")
   const sendEmail = emailSender(env, deps)
@@ -64,6 +65,6 @@ export function createStorefrontAuth(env: StorefrontAuthEnv, deps: AuthDeps = {}
       },
     },
     // Must stay last: lets auth.api calls in server functions set cookies.
-    plugins: [tanstackStartCookies()],
+    plugins: [storefrontPasskey(env), tanstackStartCookies()],
   })
 }

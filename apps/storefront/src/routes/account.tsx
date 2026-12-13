@@ -4,6 +4,7 @@ import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, FormMessage } from "@/components/auth-form"
 import { googleErrorMessage } from "@/components/google-button"
+import { Passkeys } from "@/components/passkeys"
 import { getSession, getSignInMethods } from "@/server/session"
 
 const METHOD_LABELS: Record<string, string> = {
@@ -67,6 +68,7 @@ function Account() {
           </Button>
         )}
       </section>
+      <Passkeys />
       <Button variant="outline" onClick={signOut}>
         Sign out
       </Button>
