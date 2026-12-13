@@ -5,6 +5,7 @@
     "src/main.{ts,tsx,js,jsx}",
     "apps/*/cloudflare.config.ts"
   ],
+  "ignoreDependencies": ["@infisical/cli"],
   "workspaces": {
     "patterns": ["apps/*", "packages/*"]
   },

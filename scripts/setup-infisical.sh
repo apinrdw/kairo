@@ -308,7 +308,7 @@ pause
 stage "Folders per app"
 for env in "${ENVS[@]}"; do
   for folder in "${FOLDERS[@]}"; do
-    if infisical secrets folders get --env="$env" --path=/ -o json --silent 2>/dev/null | grep -q "\"name\": *\"$folder\""; then
+    if infisical secrets folders get --env="$env" --path=/ -o json --silent 2>/dev/null | grep -qE "\"(folderName|name)\": *\"$folder\""; then
       note "$env/$folder exists"
     else
       infisical secrets folders create --name="$folder" --path=/ --env="$env" --silent >/dev/null
