@@ -35,7 +35,7 @@ export function categoryCommands(db: CatalogDb) {
       if (!slug) return invalidName()
 
       const category: Category = { id: crypto.randomUUID(), slug, name }
-      // The unique slug is enforced by the statement itself (ADR 0002):
+      // The unique slug is enforced by the statement itself (ADR 0004):
       // a conflicting insert returns no row instead of throwing.
       const inserted = await db
         .insert(categories)
@@ -92,7 +92,7 @@ export function categoryCommands(db: CatalogDb) {
         .from(products)
         .where(eq(products.id, input.productId))
 
-      // One batch (ADR 0002): the new set is inserted only while the
+      // One batch (ADR 0004): the new set is inserted only while the
       // Product exists, so a deleted Product leaves no rows behind.
       const [found] = await db.batch([
         product,

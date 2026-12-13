@@ -118,7 +118,7 @@ export function variantCommands(db: CatalogDb) {
       const variantId = crypto.randomUUID()
       const key = optionKey(ids)
 
-      // Both rules sit inside the statements (ADR 0002): the values must
+      // Both rules sit inside the statements (ADR 0004): the values must
       // cover every Option of the Product once, and the unique
       // (productId, optionKey) index refuses a taken combination.
       const optionCount = db

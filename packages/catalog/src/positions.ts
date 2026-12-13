@@ -17,7 +17,7 @@ export const nextPosition = (
 /**
  * Inside a statement: the rows of `table` under `parentId` are exactly
  * `ids`. Every reorder statement carries it, so a stale or partial order
- * changes nothing at all (ADR 0002).
+ * changes nothing at all (ADR 0004).
  */
 export function sameMembers(
   table: SQLiteTable,

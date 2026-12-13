@@ -107,7 +107,7 @@ export function optionCommands(db: CatalogDb) {
 
       // Only the Option insert checks the rules (Draft, unique name); every
       // later statement needs the new Option row, so it does nothing when
-      // that insert did nothing (ADR 0002).
+      // that insert did nothing (ADR 0004).
       const [inserted] = await db.batch([
         db
           .insert(options)
@@ -362,7 +362,7 @@ export function optionCommands(db: CatalogDb) {
      * value, and when it would remove the Product's last Variant.
      */
     async removeOptionValue(input: { id: string }): Promise<Result<null>> {
-      // The whole rule is one guard both statements share (ADR 0002).
+      // The whole rule is one guard both statements share (ADR 0004).
       const value = alias(optionValues, "value")
       const sibling = alias(optionValues, "sibling")
       const keeper = alias(variants, "keeper")

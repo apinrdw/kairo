@@ -1,7 +1,7 @@
 // Not a deployed Worker. This config lets the catalog package apply its
 // migrations to the shared local D1 and gives the tests their D1 binding.
-// Keep the d1_databases and r2_buckets entries identical to the ones in each
-// app's wrangler.jsonc.
+// Keep the local D1 id and bucket name in sync with the `development` mode in
+// cloudflare-bindings.ts, which both apps' cloudflare.config.ts use.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "kairo-catalog",

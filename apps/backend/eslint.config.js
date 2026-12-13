@@ -16,6 +16,6 @@ export default [
     },
   },
   {
-    ignores: ["eslint.config.js", ".prettierrc", "worker-configuration.d.ts"],
+    ignores: ["eslint.config.js", ".prettierrc", ".cloudflare/**"],
   },
 ]

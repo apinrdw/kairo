@@ -106,7 +106,7 @@ export function productCommands(db: CatalogDb, bucket?: R2Bucket) {
       const variantId = crypto.randomUUID()
 
       // One batch, so the Product never exists without its Variant
-      // (ADR 0002). A taken slug makes the Product insert do nothing, and
+      // (ADR 0004). A taken slug makes the Product insert do nothing, and
       // the Variant insert is guarded on the Product row, so it does
       // nothing too.
       const [inserted] = await db.batch([
@@ -145,7 +145,7 @@ export function productCommands(db: CatalogDb, bucket?: R2Bucket) {
       if (!details.ok) return details
       const { slug } = details.value
 
-      // The unique slug is checked inside the statement (ADR 0002).
+      // The unique slug is checked inside the statement (ADR 0004).
       const other = alias(products, "other")
       const slugInUse = db
         .select({ id: other.id })
@@ -175,7 +175,7 @@ export function productCommands(db: CatalogDb, bucket?: R2Bucket) {
       const from = allowedFrom[to]
       const now = new Date()
 
-      // Both rules sit inside the statement (ADR 0002): the current status
+      // Both rules sit inside the statement (ADR 0004): the current status
       // must allow the move, and publishing needs a buyable Variant.
       const [changed] = await db
         .update(products)
@@ -230,7 +230,7 @@ export function productCommands(db: CatalogDb, bucket?: R2Bucket) {
         .from(options)
         .where(eq(options.productId, input.id))
 
-      // One batch (ADR 0002), every statement guarded by the same rule, so
+      // One batch (ADR 0004), every statement guarded by the same rule, so
       // either all of the Product goes or none of it does.
       const [, , , , , images, deleted] = await db.batch([
         db

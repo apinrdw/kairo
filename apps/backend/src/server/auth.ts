@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers"
 import { createStaffAuth } from "@workspace/catalog/auth"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 
-// Not in wrangler.jsonc: BETTER_AUTH_SECRET is a Worker secret
-// (`wrangler secret put`), BETTER_AUTH_URL a deploy-time var. In `vite dev`
+// BETTER_AUTH_SECRET is a Worker secret (set outside the config) and
+// BETTER_AUTH_URL is set per mode in cloudflare.config.ts. In `vite dev`
 // both fall back to local values; a production build without them fails.
 const vars = env as unknown as {
   BETTER_AUTH_SECRET?: string
