@@ -270,13 +270,7 @@ export function variantCommands(db: CatalogDb) {
     ): Promise<Result<Variant>> {
       const pricing = checkPricing(input)
       if (!pricing.ok) return pricing
-
-      const [updated] = await db
-        .update(variants)
-        .set(pricing.value)
-        .where(eq(variants.id, input.id))
-        .returning({ ...variantColumns, productId: variants.productId })
-      return updated ? withCombination(updated) : variantNotFound(input.id)
+      return setVariant(input.id, pricing.value)
     },
 
     /**
@@ -322,6 +316,30 @@ export function variantCommands(db: CatalogDb) {
         message: "Choose one of this Product's images.",
       })
     },
+
+    /**
+     * Staff: make a Variant Unavailable, or available again, without
+     * touching its Product's status. Making the last buyable Variant of a
+     * Published Product Unavailable is allowed: the Product is then Sold out.
+     */
+    setVariantAvailability(input: {
+      id: string
+      available: boolean
+    }): Promise<Result<Variant>> {
+      return setVariant(input.id, { available: input.available })
+    },
+  }
+
+  async function setVariant(
+    id: string,
+    values: Partial<typeof variants.$inferInsert>
+  ): Promise<Result<Variant>> {
+    const [updated] = await db
+      .update(variants)
+      .set(values)
+      .where(eq(variants.id, id))
+      .returning({ ...variantColumns, productId: variants.productId })
+    return updated ? withCombination(updated) : variantNotFound(id)
   }
 
   async function withCombination({

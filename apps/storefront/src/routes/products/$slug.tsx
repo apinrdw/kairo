@@ -22,17 +22,19 @@ export const Route = createFileRoute("/products/$slug")({
 
 function ProductPage() {
   const product = Route.useLoaderData()
-  const [variantId, setVariantId] = useState(product.variants.at(0)?.id)
-  const variant =
-    product.variants.find((v) => v.id === variantId) ?? product.variants.at(0)
+  // Start on the first Variant in Stock; a Sold out Product shows its first.
+  const first =
+    product.variants.find((v) => !v.outOfStock) ?? product.variants.at(0)
+  const [variantId, setVariantId] = useState(first?.id)
+  const variant = product.variants.find((v) => v.id === variantId) ?? first
   const [imageId, setImageId] = useState(
     variant?.imageId ?? product.images.at(0)?.id
   )
 
-  function chooseVariant(chosen: PageVariant | undefined) {
-    setVariantId(chosen?.id)
+  function chooseVariant(chosen: PageVariant) {
+    setVariantId(chosen.id)
     // A Variant with its own image (Red -> the red photo) switches to it.
-    if (chosen?.imageId) setImageId(chosen.imageId)
+    if (chosen.imageId) setImageId(chosen.imageId)
   }
 
   return (
@@ -45,6 +47,14 @@ function ProductPage() {
             className="self-start rounded-full border px-3 py-1 text-sm text-muted-foreground"
           >
             No longer available
+          </p>
+        )}
+        {product.soldOut && (
+          <p
+            role="status"
+            className="self-start rounded-full border px-3 py-1 text-sm text-muted-foreground"
+          >
+            Sold out
           </p>
         )}
       </div>
@@ -64,11 +74,10 @@ function ProductPage() {
               key={option.id}
               option={option}
               chosen={variant.optionValueIds[index]}
-              onChoose={(valueId) =>
-                chooseVariant(
-                  variantChosen(product.variants, variant, index, valueId)
-                )
+              variantFor={(valueId) =>
+                variantChosen(product.variants, variant, index, valueId)
               }
+              onChoose={chooseVariant}
             />
           ))}
         </>
@@ -86,7 +95,8 @@ function ProductPage() {
 /**
  * The Variant a shopper gets by choosing `valueId` for the Option at
  * `index`: the one with the other values kept if it exists, otherwise the
- * first Variant with that value.
+ * first Variant in Stock with that value. Undefined when that would be an
+ * out-of-Stock Variant, so the value is greyed out.
  */
 function variantChosen(
   variants: PageVariant[],
@@ -97,9 +107,12 @@ function variantChosen(
   const wanted = current.optionValueIds.map((id, i) =>
     i === index ? valueId : id
   )
-  return (
-    variants.find((v) => v.optionValueIds.every((id, i) => id === wanted[i])) ??
-    variants.find((v) => v.optionValueIds[index] === valueId)
+  const exact = variants.find((v) =>
+    v.optionValueIds.every((id, i) => id === wanted[i])
+  )
+  if (exact) return exact.outOfStock ? undefined : exact
+  return variants.find(
+    (v) => !v.outOfStock && v.optionValueIds[index] === valueId
   )
 }
 
@@ -153,32 +166,39 @@ function Gallery({
 function OptionPicker({
   option,
   chosen,
+  variantFor,
   onChoose,
 }: {
   option: Option
   chosen: string | undefined
-  onChoose: (valueId: string) => void
+  variantFor: (valueId: string) => PageVariant | undefined
+  onChoose: (variant: PageVariant) => void
 }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{option.name}</legend>
       <div className="flex flex-wrap gap-2">
-        {option.values.map((value) => (
-          <label
-            key={value.id}
-            className="cursor-pointer rounded-lg border px-3 py-1.5 text-sm has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-          >
-            <input
-              type="radio"
-              name={option.id}
-              value={value.id}
-              checked={value.id === chosen}
-              onChange={() => onChoose(value.id)}
-              className="sr-only"
-            />
-            {value.label}
-          </label>
-        ))}
+        {option.values.map((value) => {
+          const target = variantFor(value.id)
+          return (
+            <label
+              key={value.id}
+              className="cursor-pointer rounded-lg border px-3 py-1.5 text-sm has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:text-muted-foreground has-disabled:line-through has-disabled:opacity-60"
+            >
+              <input
+                type="radio"
+                name={option.id}
+                value={value.id}
+                checked={value.id === chosen}
+                disabled={!target}
+                onChange={() => target && onChoose(target)}
+                className="sr-only"
+              />
+              {value.label}
+              {!target && <span className="sr-only"> (out of Stock)</span>}
+            </label>
+          )
+        })}
       </div>
     </fieldset>
   )

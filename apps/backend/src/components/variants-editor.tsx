@@ -6,6 +6,7 @@ import { createVariant, removeVariant } from "@/server/options"
 import type { RunCommand } from "@/lib/use-command"
 import { PricingForm } from "@/components/variant-pricing-form"
 import { VariantImagePicker } from "@/components/variant-image-picker"
+import { VariantAvailability } from "@/components/variant-availability"
 
 /**
  * The Variants of a Product with Options: each one's combination and its
@@ -37,6 +38,7 @@ export function VariantsEditor({
           >
             <div className="flex items-center gap-2">
               <h3 className="font-medium">{combination(variant)}</h3>
+              <VariantAvailability variant={variant} run={run} />
               <Button
                 variant="destructive"
                 size="sm"

@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNotNull, sql } from "drizzle-orm"
+import { isBuyable, isSoldOut } from "./availability"
 import { productNotFound } from "./products"
 import { ok } from "./result"
 import { imageColumns } from "./gallery"
@@ -115,8 +116,8 @@ export function listingCommands(db: CatalogDb) {
         .where(eq(categories.slug, input.slug))
       if (!category) return null
 
-      // One row per offered Variant (available, with a price) of each
-      // Published Product in the Category.
+      // One row per priced Variant of each Published Product in the
+      // Category, Unavailable ones included (they count towards Sold out).
       const rows = await db
         .select({
           productId: products.id,
@@ -127,6 +128,7 @@ export function listingCommands(db: CatalogDb) {
           compareAtPrice: variants.compareAtPrice,
           fulfilment: variants.fulfilment,
           stock: variants.stock,
+          available: variants.available,
         })
         .from(productCategories)
         .innerJoin(products, eq(products.id, productCategories.productId))
@@ -135,16 +137,15 @@ export function listingCommands(db: CatalogDb) {
           and(
             eq(productCategories.categoryId, category.id),
             eq(products.status, "published"),
-            eq(variants.available, true),
             isNotNull(variants.price)
           )
         )
         .orderBy(asc(variants.createdAt), asc(variants.id))
 
       const entries = groupBy(rows, (row) => row.productId).flatMap(
-        (offered) => {
-          const lowest = lowestBuyable(offered)
-          const first = offered.at(0)
+        (priced) => {
+          const lowest = lowestBuyable(priced)
+          const first = priced.at(0)
           return lowest && first
             ? [
                 {
@@ -153,12 +154,17 @@ export function listingCommands(db: CatalogDb) {
                   name: first.name,
                   publishedAt: first.publishedAt?.getTime() ?? 0,
                   ...lowest,
+                  soldOut: isSoldOut(priced),
                 },
               ]
             : []
         }
       )
-      entries.sort(compareBy[input.sort ?? "newest"])
+      const compare = compareBy[input.sort ?? "newest"]
+      // Sold out entries come last in every sort order.
+      entries.sort(
+        (a, b) => Number(a.soldOut) - Number(b.soldOut) || compare(a, b)
+      )
       const thumbnails = await firstImages(category.id)
 
       return {
@@ -184,33 +190,36 @@ export type ListingEntry = {
   compareAtPrice: number | null
   /** The first gallery image, shown as a thumbnail; null without images. */
   image: ListingImage | null
+  /** Every Variant is Unavailable or out of Stock. Sold out entries come last. */
+  soldOut: boolean
 }
 
 export type ListingImage = Omit<ProductImage, "id">
 
 export type CategoryPage = { category: Category; products: ListingEntry[] }
 
-type OfferedVariant = {
+type PricedVariant = {
   price: number | null
   compareAtPrice: number | null
   fulfilment: "physical" | "digital"
   stock: number | null
+  available: boolean
 }
 
 /**
- * The cheapest Variant a shopper can buy now: an offered Variant that isn't
- * a Physical Variant out of Stock. When every offered Variant is out of
- * Stock, the cheapest offered one stands in, so the entry still shows a
- * price (#30 adds the Sold out badge). Ties keep the earliest Variant.
+ * The cheapest Variant a shopper can buy now (available, priced, not out of
+ * Stock). For a Sold out Product the cheapest available Variant stands in,
+ * else the cheapest of all, so the entry still shows a price. Ties keep the
+ * earliest Variant.
  */
 function lowestBuyable(
-  offered: OfferedVariant[]
+  priced: PricedVariant[]
 ): { price: number; compareAtPrice: number | null } | undefined {
-  const inStock = offered.filter(
-    (variant) => variant.fulfilment === "digital" || (variant.stock ?? 0) > 0
-  )
+  const buyable = priced.filter(isBuyable)
+  const available = priced.filter((variant) => variant.available)
+  const candidates = [buyable, available, priced].find((set) => set.length)
   let lowest: { price: number; compareAtPrice: number | null } | undefined
-  for (const { price, compareAtPrice } of inStock.length ? inStock : offered) {
+  for (const { price, compareAtPrice } of candidates ?? []) {
     if (price !== null && (!lowest || price < lowest.price)) {
       lowest = { price, compareAtPrice }
     }

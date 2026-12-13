@@ -1,9 +1,6 @@
 import { env } from "cloudflare:workers"
-import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { connect } from "../src/db"
 import { createCatalog } from "../src/index"
-import { variants } from "../src/schema"
 import type {
   Category,
   Fulfilment,
@@ -85,6 +82,7 @@ describe("The Storefront Category page", () => {
           price: 100_000,
           compareAtPrice: null,
           image: null,
+          soldOut: false,
         },
       ],
     })
@@ -137,6 +135,47 @@ describe("A listed Product's price", () => {
   })
 })
 
+describe("Sold out Products in a Category", () => {
+  it("keeps a Product whose Physical Variants are out of Stock, flagged Sold out", async () => {
+    const books = await categoryOrFail("Books")
+    await listedProduct({ name: "Hardcover", in: [books], stock: 0 })
+    await listedProduct({ name: "Paperback", in: [books], stock: 2 })
+    await listedProduct({ name: "eBook", in: [books] })
+
+    expect(await soldOutFlags("books")).toEqual({
+      Hardcover: true,
+      Paperback: false,
+      eBook: false,
+    })
+  })
+
+  it("keeps a Product whose Variants are all Unavailable, flagged Sold out", async () => {
+    const books = await categoryOrFail("Books")
+    const product = await listedProduct({
+      name: "The Novel",
+      in: [books],
+      price: 120_000,
+      moreVariants: [{ price: 90_000, fulfilment: "physical", stock: 0 }],
+    })
+    const digital = product.variants.find((v) => v.price === 120_000)
+    if (!digital) throw new Error("No Digital Variant")
+    await makeUnavailable(digital.id)
+
+    const page = await catalog().getCategoryPage({ slug: "books" })
+
+    expect(page?.products).toEqual([
+      {
+        slug: "the-novel",
+        name: "The Novel",
+        price: 90_000,
+        compareAtPrice: null,
+        image: null,
+        soldOut: true,
+      },
+    ])
+  })
+})
+
 describe("Sorting a Category page", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] })
@@ -171,6 +210,23 @@ describe("Sorting a Category page", () => {
     expect(page?.products.map((entry) => entry.name)).toEqual(names)
   })
 
+  it.each([
+    ["newest", ["Cookbook", "Atlas", "Biography"]],
+    ["price-asc", ["Atlas", "Cookbook", "Biography"]],
+    ["price-desc", ["Cookbook", "Atlas", "Biography"]],
+  ] as const)(
+    "puts Sold out Products last when sorting by %s",
+    async (sort, names) => {
+      await threeProducts()
+      const biography = await catalog().getProductPage({ slug: "biography" })
+      await makeUnavailable(biography?.variants.at(0)?.id ?? "")
+
+      const page = await catalog().getCategoryPage({ slug: "books", sort })
+
+      expect(page?.products.map((entry) => entry.name)).toEqual(names)
+    }
+  )
+
   it("sorts newest first by default", async () => {
     await threeProducts()
 
@@ -193,15 +249,19 @@ async function listing(slug: string) {
   }))
 }
 
-/**
- * Fixture only: marks a Variant Unavailable directly, since the catalog has
- * no command for it yet (#30 adds Unavailable).
- */
+async function soldOutFlags(slug: string) {
+  const page = await catalog().getCategoryPage({ slug })
+  return Object.fromEntries(
+    page?.products.map((entry) => [entry.name, entry.soldOut]) ?? []
+  )
+}
+
 async function makeUnavailable(variantId: string) {
-  await connect(env.DB)
-    .update(variants)
-    .set({ available: false })
-    .where(eq(variants.id, variantId))
+  const updated = await catalog().setVariantAvailability({
+    id: variantId,
+    available: false,
+  })
+  if (!updated.ok) throw new Error(updated.error.message)
 }
 
 type MoreVariant = {
@@ -218,12 +278,14 @@ type Listed = {
   status?: ProductStatus
   price?: number
   compareAtPrice?: number | null
+  /** Makes the first Variant Physical with this Stock (else Digital). */
+  stock?: number
   /** Extra Variants, one per value of an "Edition" Option. */
   moreVariants?: MoreVariant[]
 }
 
 /**
- * A Product with one priced Digital Variant (plus any extra Variants), put
+ * A Product with one priced Variant, Digital unless given Stock (plus any extra Variants), put
  * in the given Categories. Returns it with all its Variants.
  */
 async function listedProduct(listed: Listed) {
@@ -233,8 +295,8 @@ async function listedProduct(listed: Listed) {
   await priceOrFail(variant.id, {
     price: listed.price ?? 100_000,
     compareAtPrice: listed.compareAtPrice ?? null,
-    fulfilment: "digital",
-    stock: null,
+    fulfilment: listed.stock === undefined ? "digital" : "physical",
+    stock: listed.stock ?? null,
   })
   await addMoreVariants(product.id, listed.moreVariants ?? [])
   await catalog().setProductCategories({
