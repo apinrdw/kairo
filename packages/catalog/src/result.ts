@@ -4,8 +4,7 @@
  * as-is and the Admin can show `error.message` to Staff.
  */
 export type Result<T, TError extends DomainError = DomainError> =
-  | { ok: true; value: T }
-  | { ok: false; error: TError }
+  { ok: true; value: T } | { ok: false; error: TError }
 
 export type DomainError =
   | { code: "category-slug-taken"; slug: string; message: string }
@@ -14,7 +13,9 @@ export type DomainError =
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 
-export const fail = <TError extends DomainError>(error: TError): Result<never, TError> => ({
+export const fail = <TError extends DomainError>(
+  error: TError
+): Result<never, TError> => ({
   ok: false,
   error,
 })

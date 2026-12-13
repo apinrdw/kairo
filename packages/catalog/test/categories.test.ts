@@ -21,7 +21,11 @@ describe("Categories", () => {
 
     expect(duplicate).toEqual({
       ok: false,
-      error: { code: "category-slug-taken", slug: "books", message: expect.any(String) },
+      error: {
+        code: "category-slug-taken",
+        slug: "books",
+        message: expect.any(String),
+      },
     })
     expect(await catalog().listCategories()).toHaveLength(1)
   })
@@ -36,7 +40,7 @@ describe("Categories", () => {
         error: { code: "invalid-category-name" },
       })
       expect(await catalog().listCategories()).toEqual([])
-    },
+    }
   )
 
   it("refuses to rename a Category to a blank name", async () => {
@@ -54,7 +58,10 @@ describe("Categories", () => {
   it("renaming a Category changes its name but keeps its slug, so its URL stays stable", async () => {
     const created = await createOrFail("Book")
 
-    const renamed = await catalog().renameCategory({ id: created.id, name: "Books" })
+    const renamed = await catalog().renameCategory({
+      id: created.id,
+      name: "Books",
+    })
 
     expect(renamed).toEqual({
       ok: true,
@@ -66,7 +73,10 @@ describe("Categories", () => {
   })
 
   it("renaming a Category that doesn't exist returns a not-found error", async () => {
-    const renamed = await catalog().renameCategory({ id: "missing", name: "Books" })
+    const renamed = await catalog().renameCategory({
+      id: "missing",
+      name: "Books",
+    })
 
     expect(renamed).toMatchObject({
       ok: false,
@@ -81,7 +91,9 @@ describe("Categories", () => {
     const deleted = await catalog().deleteCategory({ id: books.id })
 
     expect(deleted).toEqual({ ok: true, value: { id: books.id } })
-    expect((await catalog().listCategories()).map((c) => c.name)).toEqual(["Gifts"])
+    expect((await catalog().listCategories()).map((c) => c.name)).toEqual([
+      "Gifts",
+    ])
     expect((await catalog().createCategory({ name: "Books" })).ok).toBe(true)
   })
 
