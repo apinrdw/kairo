@@ -20,6 +20,7 @@
     "@tanstack/react-start": "^1.170.1",
     "@workspace/catalog": "*",
     "@workspace/ui": "*",
+    "better-auth": "^1.7.30",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4",

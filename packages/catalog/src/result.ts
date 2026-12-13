@@ -10,6 +10,9 @@ export type DomainError =
   | { code: "category-slug-taken"; slug: string; message: string }
   | { code: "category-not-found"; id: string; message: string }
   | { code: "invalid-category-name"; message: string }
+  | { code: "unauthenticated"; message: string }
+  | { code: "staff-email-taken"; email: string; message: string }
+  | { code: "invalid-staff-password"; message: string }
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 

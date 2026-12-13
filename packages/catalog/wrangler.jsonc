@@ -15,4 +15,19 @@
       "migrations_pattern": "migrations/*/migration.sql",
     },
   ],
+  "env": {
+    // `npm run seed:staff -- --remote`: the same database, reached remotely.
+    "remote": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "kairo",
+          "database_id": "00000000-0000-4000-8000-00000000d1d1",
+          "migrations_dir": "migrations",
+          "migrations_pattern": "migrations/*/migration.sql",
+          "remote": true,
+        },
+      ],
+    },
+  },
 }

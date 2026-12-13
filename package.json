@@ -10,6 +10,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "db:migrate:local": "turbo db:migrate:local",
+    "seed:staff": "npm run seed:staff -w packages/catalog --",
     "fallow": "fallow",
     "fallow:audit": "fallow audit"
   },
