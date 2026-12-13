@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth"
-import type { BetterAuthPlugin } from "better-auth"
+import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { admin } from "better-auth/plugins"
 import { adminAc } from "better-auth/plugins/admin/access"
@@ -18,8 +18,11 @@ export type { NewStaff, StaffAccount, StaffAccounts } from "./staff-accounts"
 export interface StaffAuthOptions {
   /** `BETTER_AUTH_SECRET`: signs session cookies. At least 32 characters. */
   secret: string
-  /** The Admin's public origin, e.g. `http://localhost:3001`. */
-  baseURL: string
+  /**
+   * The Admin's public origin, e.g. `http://localhost:3001`, or an allowlist
+   * of hosts to take it from the request (staging Previews).
+   */
+  baseURL: NonNullable<BetterAuthOptions["baseURL"]>
   /** Extra Better Auth plugins, e.g. `tanstackStartCookies()` (keep it last). */
   plugins?: Array<BetterAuthPlugin>
 }
