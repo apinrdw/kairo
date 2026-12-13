@@ -31,6 +31,8 @@ npm run dev -w backend      # start only the Admin
 
 With `EMAIL_DEV_CONSOLE=1` in `.dev.vars`, emails (such as the verification link) are printed to the dev server's console instead of being sent.
 
+"Sign in with Google" needs a Google OAuth client in `apps/storefront/.dev.vars` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). See [docs/google-oauth.md](docs/google-oauth.md) for how to create one. Everything else works without it.
+
 ## Database changes
 
 Edit `packages/db/src/schema.ts`, then generate a migration and apply it:

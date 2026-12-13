@@ -3,12 +3,22 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
+import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 
-export const Route = createFileRoute("/sign-in")({ component: SignIn })
+export const Route = createFileRoute("/sign-in")({
+  // Set by Better Auth when a Google round trip fails.
+  validateSearch: (search): { error?: string } => ({
+    error: typeof search.error === "string" ? search.error : undefined,
+  }),
+  component: SignIn,
+})
 
 function SignIn() {
   const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
+  const search = Route.useSearch()
+  const [error, setError] = useState<string | null>(
+    googleErrorMessage(search.error)
+  )
   const [pending, setPending] = useState(false)
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -48,6 +58,7 @@ function SignIn() {
           Sign in
         </Button>
       </form>
+      <GoogleButton label="Sign in with Google" />
       <p className="text-sm">
         New to Kairo? <Link to="/sign-up">Create an account</Link>
       </p>
