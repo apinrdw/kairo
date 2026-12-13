@@ -108,6 +108,52 @@ describe("Staff sign-in", () => {
   })
 })
 
+describe("Staff sign-in on staging Previews", () => {
+  // The allowlist apps/backend/cloudflare.config.ts sets for `staging`.
+  const stagingAuth = () =>
+    createStaffAuth(env.DB, {
+      secret: "test-secret-at-least-32-characters-long",
+      baseURL: {
+        allowedHosts: [
+          "backend-staging.z168.workers.dev",
+          "*-backend-staging.z168.workers.dev",
+        ],
+        protocol: "https",
+        fallback: "https://backend-staging.z168.workers.dev",
+      },
+    })
+
+  async function signInFrom(origin: string) {
+    await seedStaff(stagingAuth(), ana)
+    const response = await stagingAuth().handler(
+      new Request(`${origin}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify({ email: ana.email, password: ana.password }),
+      })
+    )
+    return response.status
+  }
+
+  it("signs in on the staging Worker", async () => {
+    expect(await signInFrom("https://backend-staging.z168.workers.dev")).toBe(
+      200
+    )
+  })
+
+  it("signs in on a branch Preview", async () => {
+    expect(
+      await signInFrom(
+        "https://feat-small-ecommerce-features-backend-staging.z168.workers.dev"
+      )
+    ).toBe(200)
+  })
+
+  it("refuses an origin outside the allowlist", async () => {
+    expect(await signInFrom("https://evil-backend.z168.workers.dev")).toBe(403)
+  })
+})
+
 describe("Seeding Staff", () => {
   it("refuses a second Staff account with the same email", async () => {
     await seedStaff(auth(), ana)

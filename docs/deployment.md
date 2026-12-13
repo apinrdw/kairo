@@ -23,7 +23,43 @@ Both apps bind the same catalog resources, defined once in `packages/catalog/clo
 | `staging`     | `kairo-staging`            | `kairo-images-staging` | placeholder until #32              |
 | `development` | local, shared by both apps | local `kairo-images`   | ignored (originals from `/images`) |
 
-`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32). The Admin also needs the `BETTER_AUTH_SECRET` Worker secret. `BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`.
+`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32).
+
+`BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`. On staging, Better Auth also accepts the Preview hosts (`*-backend-staging.z168.workers.dev`, see `BETTER_AUTH_ALLOWED_HOSTS`), so you can sign in on a PR's Preview URL.
+
+## Secrets (Infisical)
+
+Secrets live in Infisical and each deploy uploads them with the Worker version ([ADR 0005](adr/0005-infisical-secrets-injected-at-deploy.md)). Don't set them in the Cloudflare dashboard, because a secret that isn't in Infisical doesn't reach the next deploy.
+
+| Infisical env | Folder     | Used by                                        | Secrets                                                           |
+| ------------- | ---------- | ---------------------------------------------- | ----------------------------------------------------------------- |
+| `dev`         | `/backend` | `vite dev` via `apps/backend/.dev.vars`        | `BETTER_AUTH_SECRET`                                              |
+| `staging`     | `/backend` | `backend-staging` and its Previews, staff seed | `BETTER_AUTH_SECRET`, `STAFF_SEED_EMAIL`¹, `STAFF_SEED_PASSWORD`¹ |
+| `prod`        | `/backend` | `backend`                                      | `BETTER_AUTH_SECRET`                                              |
+
+¹ Only the seed command reads these. They aren't listed in `secrets.env`, so they never reach the Worker.
+
+`/storefront` exists in every env but is empty. The Storefront has no secrets yet.
+
+**How a deploy gets them.** The Admin's deploy scripts run `scripts/infisical-run.sh <env> /backend --secrets-file secrets.env -- cf deploy … --secrets-file secrets.env`. `apps/backend/secrets.env` lists the Worker secrets as references (`BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET`). `infisical run` puts the values in the process env and cf expands them. The wrapper fails if any listed key is empty. In Workers Builds, it logs in as a machine identity per environment (`kairo-ci-staging` on `backend-staging` and its Previews, `kairo-ci-prod` on `backend`), from the build secrets `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. Locally, it uses your `infisical login` session. The project id is in `.infisical.yaml`.
+
+**Local dev.** `npm run env:pull` writes `apps/backend/.dev.vars` (gitignored) from `dev`, and `vite dev` reads it. Without it the Admin throws `BETTER_AUTH_SECRET is not set`.
+
+**Changing or adding a secret.**
+
+1. Set it in Infisical in every env that needs it (`infisical secrets set NAME=… --env=staging --path=/backend`, or the dashboard).
+2. A new Worker secret also goes in the app's `secrets.env`.
+3. Redeploy: retry the latest build in Workers Builds, or push. Run `npm run env:pull` again for local dev.
+
+To give the Storefront its first secret, copy the Admin's setup: a `secrets.env`, the `infisical-run.sh` prefix on its three deploy scripts, an `env:pull` script, and the identities' build secrets on `storefront` and `storefront-staging`.
+
+**Seeding the first Staff account.** On staging, the email and password come from Infisical:
+
+```bash
+infisical run --env=staging --path=/backend -- npm run seed:staff -- --env staging
+```
+
+`--env staging` uses the `staging` env in `packages/catalog/wrangler.jsonc`, which binds the remote `kairo-staging` D1. A `production` env is added there with #32.
 
 `packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the staff seed script use it. The apps never read it.
 
@@ -43,8 +79,9 @@ Both apps bind the same catalog resources, defined once in `packages/catalog/clo
 | `npm run deploy`         | Deploy the existing build to the production Worker                  |
 | `npm run deploy:staging` | Deploy the existing build to the staging Worker                     |
 | `npm run deploy:preview` | Deploy the existing build as a Preview of the staging Worker        |
+| `npm run env:pull`       | Admin only: write `.dev.vars` from Infisical `dev` for `vite dev`   |
 
-Every deploy script uses `--prebuilt`, so run the matching build first. A deploy refuses a build that was made in a different mode. `cf build --mode staging` doesn't work for TanStack Start (cf says `vite build` doesn't accept `--mode`), which is why the scripts call `vite build --mode …` directly.
+Every deploy script uses `--prebuilt`, so run the matching build first. The Admin's deploy scripts also need Infisical access (see Secrets). A deploy refuses a build that was made in a different mode. `cf build --mode staging` doesn't work for TanStack Start (cf says `vite build` doesn't accept `--mode`), which is why the scripts call `vite build --mode …` directly.
 
 ## Manual deploy
 
@@ -52,10 +89,29 @@ Use this only in an emergency. Workers Builds is the normal path.
 
 ```bash
 npx cf auth login
+infisical login   # the Admin's deploys read their secrets from Infisical
 npm run build:staging -w storefront && npm run deploy:staging -w storefront
 ```
 
 ## One-time setup
+
+### Infisical
+
+```bash
+./scripts/setup-infisical.sh
+```
+
+The wizard logs you in to Infisical and cf, then:
+
+1. Writes the project id to `.infisical.yaml`.
+2. Creates the per-app folders.
+3. Generates a different `BETTER_AUTH_SECRET` for each env straight into Infisical.
+4. Stores the staging seed credentials.
+5. Walks you through the two machine identities, then sets their credentials as Workers Builds build secrets on `backend-staging` (with its Previews) and `backend`.
+
+You can re-run it: it keeps values that already exist.
+
+### Workers Builds
 
 Run the wizard after the Cloudflare setup is merged to `main`:
 

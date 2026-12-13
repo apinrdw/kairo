@@ -25,10 +25,16 @@ The Admin requires a Staff sign-in. Create the first Staff account in the local 
 
 ```bash
 npm run seed:staff -- --email you@example.com --password 'at least 8 chars' --name You
-npm run seed:staff -- --email you@example.com --password '…' --remote   # the real D1 (needs `wrangler login`)
 ```
 
-A deployed Admin needs the `BETTER_AUTH_SECRET` Worker secret on each Admin Worker (`backend` and `backend-staging`), set with `npx cf workers secrets` or the dashboard. `BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`. Local dev falls back to `http://localhost:3001` and a dev-only secret.
+The Admin's secrets come from Infisical. Before the first `npm run dev`, log in and pull them into `apps/backend/.dev.vars`:
+
+```bash
+infisical login
+npm run env:pull
+```
+
+Deployed Workers get their secrets at deploy time. See [Secrets in `docs/deployment.md`](docs/deployment.md#secrets-infisical).
 
 ## Checks and builds
 

@@ -19,13 +19,15 @@
   // Product images (originals only). Local state lives in <repo>/.wrangler/state.
   "r2_buckets": [{ "binding": "IMAGES_BUCKET", "bucket_name": "kairo-images" }],
   "env": {
-    // `npm run seed:staff -- --remote`: the same database, reached remotely.
-    "remote": {
+    // `npm run seed:staff -- --env staging`: the kairo-staging D1, reached
+    // remotely. Keep the id in sync with `staging` in cloudflare-bindings.ts.
+    // A `production` env joins once the production database exists (#32).
+    "staging": {
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "kairo",
-          "database_id": "00000000-0000-4000-8000-00000000d1d1",
+          "database_name": "kairo-staging",
+          "database_id": "17aa392b-7327-4362-860c-22d83f7cf682",
           "migrations_dir": "migrations",
           "migrations_pattern": "migrations/*/migration.sql",
           "remote": true,
