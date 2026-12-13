@@ -6,6 +6,7 @@ import {
   sessionMiddleware,
 } from "better-auth/api"
 import * as z from "zod"
+import { auditStatement } from "./audit"
 import { createPasswordAccount } from "./new-account"
 import { timingSafeEqual } from "node:crypto"
 
@@ -119,15 +120,21 @@ export function setupPlugin({
                  WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM user WHERE role = 'owner')`
               )
               .bind(user.id),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?2, NULL, 'setup.completed', ?1, ?3, '{}'
-                 WHERE (SELECT count(*) FROM user WHERE role = 'owner') = 1
-                   AND EXISTS (SELECT 1 FROM user WHERE id = ?1 AND role = 'owner')
-                   AND NOT EXISTS (SELECT 1 FROM staff_audit_event WHERE action = 'setup.completed')`
-              )
-              .bind(user.id, crypto.randomUUID(), user.email),
+            auditStatement(
+              db,
+              {
+                action: "setup.completed",
+                actorUserId: null,
+                subjectUserId: user.id,
+                subjectEmail: user.email,
+                details: {},
+              },
+              {
+                when: `(SELECT count(*) FROM user WHERE role = 'owner') = 1
+                  AND EXISTS (SELECT 1 FROM user WHERE id = ?4 AND role = 'owner')
+                  AND NOT EXISTS (SELECT 1 FROM staff_audit_event WHERE action = 'setup.completed')`,
+              }
+            ),
           ])
           if (grant.meta.changes !== 1) throw new APIError("NOT_FOUND")
           return ctx.json({ role: "owner" })

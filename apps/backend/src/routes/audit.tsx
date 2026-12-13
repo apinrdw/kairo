@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
-import type { AuditEvent } from "@workspace/auth/staff"
+import type { AuditAction, AuditEvent } from "@workspace/auth/staff"
 import { getAuditLog } from "@/server/audit"
 
 export const Route = createFileRoute("/audit")({
@@ -12,8 +12,8 @@ export const Route = createFileRoute("/audit")({
   errorComponent: NoAuditAccess,
 })
 
-/** Labels for the actions we know. Later features may write others; those show as written. */
-const ACTION_LABELS: Record<string, string> = {
+/** A label per recorded action. Rows written by other code show as written. */
+const ACTION_LABELS: Record<AuditAction, string> = {
   "setup.completed": "Completed setup",
   "invitation.sent": "Sent an invitation",
   "invitation.accepted": "Accepted an invitation",
@@ -23,7 +23,10 @@ const ACTION_LABELS: Record<string, string> = {
   "factors.reset": "Reset sign-in factors",
 }
 
-const actionLabel = (action: string) => ACTION_LABELS[action] ?? action
+const actionLabel = (action: string) =>
+  Object.hasOwn(ACTION_LABELS, action)
+    ? ACTION_LABELS[action as AuditAction]
+    : action
 
 function actorLabel(actor: AuditEvent["actor"]) {
   if (!actor) return "Setup wizard"

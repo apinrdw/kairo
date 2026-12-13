@@ -118,5 +118,11 @@ export { listPendingInvitations } from "./pending-invitations"
 export { listStaffMembers } from "./staff-list"
 export type { StaffMember } from "./staff-list"
 export type { PendingInvitation } from "./pending-invitations"
-export type { AuditEvent, AuditPage, AuditPerson, Json } from "./audit"
+export type {
+  AuditAction,
+  AuditEvent,
+  AuditPage,
+  AuditPerson,
+  Json,
+} from "./audit"
 export type { Permission, StaffRole } from "./access"
