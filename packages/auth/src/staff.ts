@@ -3,7 +3,9 @@ import type { Permission, StaffRole } from "./access"
 import type { AdminAuth } from "./admin"
 
 /** A signed-in Admin session and its Account, as Better Auth returns them. */
-export type Session = NonNullable<Awaited<ReturnType<AdminAuth["api"]["getSession"]>>>
+export type Session = NonNullable<
+  Awaited<ReturnType<AdminAuth["api"]["getSession"]>>
+>
 
 export type StaffAccess =
   | {
@@ -51,4 +53,7 @@ export async function staffAccess(
 }
 
 export { hasOwner } from "./setup"
+export { hasPermission } from "./access"
+export { listAuditEvents } from "./audit"
+export type { AuditEvent, AuditPage, AuditPerson, Json } from "./audit"
 export type { Permission, StaffRole } from "./access"

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
 import { getStaffMember } from "@/server/staff"
@@ -24,6 +24,13 @@ function Home() {
         Signed in as <strong>{staff.name}</strong> ({staff.email}),{" "}
         <span className="capitalize">{staff.role}</span>
       </p>
+      {staff.canReadAudit && (
+        <nav className="text-sm">
+          <Link to="/audit" className="underline">
+            Audit log
+          </Link>
+        </nav>
+      )}
       <div>
         <Button variant="outline" onClick={signOut}>
           Sign out
