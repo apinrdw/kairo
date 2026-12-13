@@ -1,11 +1,11 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
-import { imageUrl } from "@workspace/catalog/images"
+import { imageUrl } from "@workspace/catalog/image-delivery"
 import type {
   CategoryPageProduct,
   CategorySort,
 } from "@workspace/catalog/storefront"
-import type { ImageDelivery } from "@workspace/catalog/images"
+import type { ImageDelivery } from "@workspace/catalog/image-delivery"
 import { getCategoryPage } from "@/server/categories"
 
 const sorts: { value: CategorySort; label: string }[] = [

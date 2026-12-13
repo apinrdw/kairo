@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start"
+import { env } from "cloudflare:workers"
+import { imageDelivery } from "@workspace/catalog/image-delivery"
 import { z } from "zod"
-import { imageDelivery } from "./image-delivery"
 
 // Thin server functions for Product images: the catalog package checks the
 // file (JPEG, PNG or WebP, 10 MB at most), writes it to R2 through the
@@ -8,7 +9,7 @@ import { imageDelivery } from "./image-delivery"
 
 /** Where Admin pages load images from (local R2 in dev). */
 export const getImageDelivery = createServerFn({ method: "GET" }).handler(() =>
-  imageDelivery()
+  imageDelivery(env, { local: import.meta.env.DEV })
 )
 
 export const addProductImage = createServerFn({ method: "POST" })

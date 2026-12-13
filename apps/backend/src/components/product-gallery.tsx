@@ -2,9 +2,9 @@ import { useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import { imageUrl } from "@workspace/catalog/images"
+import { imageUrl } from "@workspace/catalog/image-delivery"
 import type { ProductImage } from "@workspace/catalog"
-import type { ImageDelivery } from "@workspace/catalog/images"
+import type { ImageDelivery } from "@workspace/catalog/image-delivery"
 import {
   addProductImage,
   removeProductImage,

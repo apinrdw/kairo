@@ -1,13 +1,13 @@
 import { useState } from "react"
 import { createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
-import { imageUrl } from "@workspace/catalog/images"
+import { imageUrl } from "@workspace/catalog/image-delivery"
 import type {
   Option,
   PageVariant,
   ProductImage,
 } from "@workspace/catalog/storefront"
-import type { ImageDelivery } from "@workspace/catalog/images"
+import type { ImageDelivery } from "@workspace/catalog/image-delivery"
 import { getProductPage } from "@/server/products"
 
 export const Route = createFileRoute("/products/$slug")({
