@@ -25,8 +25,8 @@ const lastSignInLabel = (member: StaffMember) =>
     : "never signed in"
 
 /**
- * The Staff members list: role, factors, last sign-in, and for each one a role picker
- * and Remove. The server refuses the last Owner and stale sessions; errors show here.
+ * The Staff members list: role, factors, last sign-in, and for each one a role picker,
+ * Reset factors (not for yourself) and Remove. The server refuses the last Owner and stale sessions; errors show here.
  */
 export function StaffMembers({
   members,
@@ -66,12 +66,24 @@ export function StaffMembers({
     )
   }
 
+  function resetFactors(member: StaffMember) {
+    const ok = window.confirm(
+      `Reset ${member.name}'s second factors? Their TOTP, backup codes and Admin passkeys are deleted and their Admin sessions end. They enroll again at their next sign-in.`
+    )
+    if (!ok) return
+    void change(() =>
+      action.run(() =>
+        adminAuthClient.staff.members.resetFactors({ userId: member.id })
+      )
+    )
+  }
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-medium">Staff members</h2>
       <p className="text-sm">
-        Changing a role or removing someone needs a sign-in from the last 10
-        minutes. There must always be at least one Owner.
+        Changing a role, resetting factors or removing someone needs a sign-in
+        from the last 10 minutes. There must always be at least one Owner.
       </p>
       {action.error && <FormMessage>{action.error}</FormMessage>}
       <ul className="flex flex-col divide-y text-sm">
@@ -106,6 +118,15 @@ export function StaffMembers({
                   </option>
                 ))}
               </select>
+              {member.id !== viewerId && (
+                <Button
+                  variant="outline"
+                  disabled={action.pending}
+                  onClick={() => resetFactors(member)}
+                >
+                  Reset factors
+                </Button>
+              )}
               <Button
                 variant="outline"
                 disabled={action.pending}

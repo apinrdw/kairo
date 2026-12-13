@@ -2,14 +2,14 @@ import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { listStaffMembers, staffAccess } from "../src/staff"
 import {
+  addStaff,
   adminApp,
-  cookieFrom,
   freshDatabase,
   linkIn,
   person,
   setUpOwner,
   shopApp,
-  totpCode,
+  userId,
 } from "./admin-helpers"
 
 type Admin = ReturnType<typeof adminApp>
@@ -17,52 +17,6 @@ type Admin = ReturnType<typeof adminApp>
 beforeEach(freshDatabase)
 
 const MINUTE = 60 * 1000
-
-/** Invites a new person with `role` and walks them through acceptance. */
-async function addStaff(admin: Admin, ownerCookie: string, role: string) {
-  const who = person(`${role} person`)
-  await admin.post(
-    "/staff/invitations/send",
-    { email: who.email, role },
-    ownerCookie
-  )
-  const token = linkIn(admin.outbox.at(-1)!).split("/invitations/")[1]
-  await admin.post("/staff/invitations/sign-up", { token, ...who })
-  const pending = cookieFrom(
-    await admin.post("/sign-in/email", {
-      email: who.email,
-      password: who.password,
-    })
-  )
-  const enable = await admin.post(
-    "/two-factor/enable",
-    { password: who.password },
-    pending
-  )
-  const { totpURI } = await enable.json<{ totpURI: string }>()
-  const cookie = cookieFrom(
-    await admin.post(
-      "/two-factor/verify-totp",
-      { code: await totpCode(totpURI) },
-      pending
-    )
-  )
-  const accept = await admin.post(
-    "/staff/invitations/accept",
-    { token },
-    cookie
-  )
-  if (accept.status !== 200)
-    throw new Error(`accept failed: ${accept.status} ${await accept.text()}`)
-  return { ...who, cookie, id: await userId(who.email) }
-}
-
-const userId = async (email: string) =>
-  String(
-    await env.DB.prepare("SELECT id FROM user WHERE email = ?")
-      .bind(email)
-      .first("id")
-  )
 
 const roleOf = (id: string) =>
   env.DB.prepare("SELECT role FROM user WHERE id = ?").bind(id).first("role")

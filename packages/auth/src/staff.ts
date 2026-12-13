@@ -1,6 +1,7 @@
 import { hasPermission, isStaffRole } from "./access"
 import type { Permission, StaffRole } from "./access"
 import type { AdminAuth } from "./admin"
+import { hasFactor } from "./factor-guard"
 
 /** Sensitive Staff actions need a session younger than this (spec 0001, "Fresh session"). */
 export const FRESH_AGE_SECONDS = 10 * 60
@@ -87,6 +88,27 @@ export async function staffAccess(
 ): Promise<StaffAccess> {
   const found = await auth.api.getSession({ headers })
   return staffVerdict(found, permission, options)
+}
+
+/**
+ * Whether the signed-in Staff member must enroll a second factor before the Admin lets
+ * them in: an Admin session that proved no factor, for an Account that has none (new
+ * Staff, or after an Owner reset their factors). `hasPassword` says whether enrolling
+ * TOTP asks for the password (Google-only Accounts have none). Null otherwise.
+ */
+export async function enrollmentNeeded(
+  auth: AdminAuth,
+  db: D1Database,
+  headers: Headers
+) {
+  const found = await auth.api.getSession({ headers })
+  const verdict = staffVerdict(found)
+  if (!found || verdict.ok || verdict.reason !== "second-factor-required") {
+    return null
+  }
+  if (await hasFactor(db, found.user.id)) return null
+  const accounts = await auth.api.listUserAccounts({ headers })
+  return { hasPassword: accounts.some((a) => a.providerId === "credential") }
 }
 
 export { hasOwner } from "./setup"

@@ -8,13 +8,15 @@ import {
   freshDatabase,
   linkIn,
   person,
+  registerPasskey,
+  setCookies,
   SETUP_TOKEN,
   setUpOwner,
   shopApp,
+  signInWithPasskey,
 } from "./admin-helpers"
 import { signInCookie } from "./storefront-harness"
-import { createCredential, getAssertion } from "./virtual-authenticator"
-import type { Credential } from "./virtual-authenticator"
+import { createCredential } from "./virtual-authenticator"
 
 beforeEach(freshDatabase)
 
@@ -26,49 +28,10 @@ interface StoredPasskey {
   credentialID: string
 }
 
-/** Every cookie a response sets, as one Cookie header (the WebAuthn challenge rides on it). */
-const setCookies = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ")
-
-/** Runs the registration ceremony for the Admin session behind `session`. */
-async function registerPasskey(admin: Admin, session: string, name = "Laptop") {
-  const options = await admin.get("/passkey/generate-register-options", session)
-  if (options.status !== 200) return { options, verify: options }
-  const { credential, response } = await createCredential(
-    await options.json(),
-    admin.origin
-  )
-  const verify = await admin.post(
-    "/passkey/verify-registration",
-    { response, name },
-    cookies(session, setCookies(options))
-  )
-  return { options, verify, credential }
-}
-
 async function listPasskeys(admin: Admin, session: string) {
   const response = await admin.get("/passkey/list-user-passkeys", session)
   expect(response.status).toBe(200)
   return response.json<Array<StoredPasskey>>()
-}
-
-/** Runs the sign-in ceremony with no session, as the Admin sign-in page does. */
-async function signInWithPasskey(admin: Admin, credential: Credential) {
-  const options = await admin.get("/passkey/generate-authenticate-options")
-  expect(options.status).toBe(200)
-  const response = await getAssertion(
-    credential,
-    await options.json(),
-    admin.origin
-  )
-  return admin.post(
-    "/passkey/verify-authentication",
-    { response },
-    setCookies(options)
-  )
 }
 
 /** The Owner with a passkey enrolled, ready to sign in with it alone. */

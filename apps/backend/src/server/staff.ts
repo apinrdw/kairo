@@ -1,7 +1,12 @@
 import { env } from "cloudflare:workers"
 import { createMiddleware, createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
-import { hasOwner, hasPermission, staffAccess } from "@workspace/auth/staff"
+import {
+  enrollmentNeeded,
+  hasOwner,
+  hasPermission,
+  staffAccess,
+} from "@workspace/auth/staff"
 import type { Permission, StaffCheckOptions } from "@workspace/auth/staff"
 import { getAuth } from "./auth"
 
@@ -58,6 +63,14 @@ export const getAdminGate = createServerFn({ method: "GET" }).handler(
       access: access.ok ? "ok" : access.reason,
     } as const
   }
+)
+
+/**
+ * For the sign-in page: `{ hasPassword }` when the signed-in Staff member has no second
+ * factor (new, or reset by an Owner) and must enroll one now; null otherwise.
+ */
+export const getEnrollment = createServerFn({ method: "GET" }).handler(() =>
+  enrollmentNeeded(getAuth(), env.DB, headers())
 )
 
 /** Ends the Admin session (used when an Account without a Staff role signs in). */

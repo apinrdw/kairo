@@ -4,6 +4,8 @@ import { createOTP } from "@better-auth/utils/otp"
 import type { EmailMessage } from "@workspace/email"
 import { createAdminAuth } from "../src/admin"
 import { verificationLink as linkIn } from "./storefront-harness"
+import { createCredential, getAssertion } from "./virtual-authenticator"
+import type { Credential } from "./virtual-authenticator"
 
 const ADMIN = "http://localhost:3001"
 export { setup as shopApp } from "./storefront-harness"
@@ -131,3 +133,99 @@ export async function setUpOwner(admin: ReturnType<typeof adminApp>) {
   if (complete.status !== 200) throw new Error("setup did not complete")
   return account
 }
+
+/** Every cookie a response sets, as one Cookie header (the WebAuthn challenge rides on it). */
+export const setCookies = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ")
+
+/** Runs the registration ceremony for the Admin session behind `session`. */
+export async function registerPasskey(
+  admin: ReturnType<typeof adminApp>,
+  session: string,
+  name = "Laptop"
+) {
+  const options = await admin.get("/passkey/generate-register-options", session)
+  if (options.status !== 200) return { options, verify: options }
+  const { credential, response } = await createCredential(
+    await options.json(),
+    admin.origin
+  )
+  const verify = await admin.post(
+    "/passkey/verify-registration",
+    { response, name },
+    cookies(session, setCookies(options))
+  )
+  return { options, verify, credential }
+}
+
+/** Runs the sign-in ceremony with no session, as the Admin sign-in page does. */
+export async function signInWithPasskey(
+  admin: ReturnType<typeof adminApp>,
+  credential: Credential
+) {
+  const options = await admin.get("/passkey/generate-authenticate-options")
+  if (options.status !== 200) throw new Error("no authentication options")
+  const response = await getAssertion(
+    credential,
+    await options.json(),
+    admin.origin
+  )
+  return admin.post(
+    "/passkey/verify-authentication",
+    { response },
+    setCookies(options)
+  )
+}
+
+/** Invites a new person with `role` and walks them through acceptance. */
+export async function addStaff(
+  admin: ReturnType<typeof adminApp>,
+  ownerCookie: string,
+  role: string
+) {
+  const who = person(`${role} person`)
+  await admin.post(
+    "/staff/invitations/send",
+    { email: who.email, role },
+    ownerCookie
+  )
+  const token = linkIn(admin.outbox.at(-1)!).split("/invitations/")[1]
+  await admin.post("/staff/invitations/sign-up", { token, ...who })
+  const pending = cookieFrom(
+    await admin.post("/sign-in/email", {
+      email: who.email,
+      password: who.password,
+    })
+  )
+  const enable = await admin.post(
+    "/two-factor/enable",
+    { password: who.password },
+    pending
+  )
+  const { totpURI } = await enable.json<{ totpURI: string }>()
+  const cookie = cookieFrom(
+    await admin.post(
+      "/two-factor/verify-totp",
+      { code: await totpCode(totpURI) },
+      pending
+    )
+  )
+  const accept = await admin.post(
+    "/staff/invitations/accept",
+    { token },
+    cookie
+  )
+  if (accept.status !== 200)
+    throw new Error(`accept failed: ${accept.status} ${await accept.text()}`)
+  return { ...who, cookie, totpURI, id: await userId(who.email) }
+}
+
+export const userId = async (email: string) =>
+  String(
+    await env.DB.prepare("SELECT id FROM user WHERE email = ?")
+      .bind(email)
+      .first("id")
+  )
