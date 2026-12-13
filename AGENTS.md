@@ -12,7 +12,7 @@ The five default triage labels, each named after its role (`needs-triage`, `need
 
 ### Domain docs
 
-Multi-context: `GLOSSARY-MAP.md` at the root points to one `GLOSSARY.md` each for `apps/web` and `packages/ui`. See `docs/agents/domain.md`.
+Multi-context: `GLOSSARY-MAP.md` at the root points to the system-wide `GLOSSARY.md` and to a `GLOSSARY.md` for each context (`apps/storefront`, `apps/backend`, `packages/ui`) once one exists. See `docs/agents/domain.md`.
 
 ---
 
