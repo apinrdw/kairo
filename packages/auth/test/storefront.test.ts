@@ -1,70 +1,15 @@
-import { env } from "cloudflare:workers"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { EmailMessage } from "@workspace/email"
-import { createStorefrontAuth } from "../src/storefront"
-
-const ORIGIN = "http://localhost:3000"
-
-function setup() {
-  const outbox: Array<EmailMessage> = []
-  const auth = createStorefrontAuth(
-    { ...env, BETTER_AUTH_URL: ORIGIN },
-    { sendEmail: async (message) => void outbox.push(message) }
-  )
-  const post = (path: string, body: unknown, headers: HeadersInit = {}) =>
-    auth.handler(
-      new Request(`${ORIGIN}/api/auth${path}`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: ORIGIN,
-          ...headers,
-        },
-        body: JSON.stringify(body),
-      })
-    )
-  const get = (url: string, headers: HeadersInit = {}) =>
-    auth.handler(new Request(url, { headers }))
-  return { auth, outbox, post, get }
-}
-
-function verificationLink(message: EmailMessage) {
-  const link = /https?:\/\/\S+/.exec(message.text)?.[0]
-  if (!link) throw new Error(`no link in email: ${message.text}`)
-  return link
-}
-
-async function verifiedSignIn(ctx: ReturnType<typeof setup>) {
-  const { name, email, password } = shopper()
-  await ctx.post("/sign-up/email", { name, email, password })
-  await ctx.get(verificationLink(ctx.outbox[0]))
-  const signIn = await ctx.post("/sign-in/email", { email, password })
-  const cookie = signIn.headers.get("set-cookie")?.split(";")[0]
-  if (!cookie) throw new Error("sign-in set no cookie")
-  return cookie
-}
-
-interface SessionBody {
-  session: { app: string; expiresAt: string }
-}
-
-/** What GET /get-session returns for a cookie, as the browser sees it. */
-async function getSession(ctx: ReturnType<typeof setup>, cookie: string) {
-  const response = await ctx.get(`${ORIGIN}/api/auth/get-session`, { cookie })
-  return response.json<SessionBody | null>()
-}
-
-const expiry = (body: SessionBody | null) =>
-  body ? new Date(body.session.expiresAt).getTime() : null
-
-const DAY = 24 * 60 * 60 * 1000
-
-let counter = 0
-const shopper = () => ({
-  name: "Sam Shopper",
-  email: `sam${++counter}@example.com`,
-  password: "correct horse battery staple",
-})
+import {
+  DAY,
+  expiry,
+  getSession,
+  requestResetToken,
+  setup,
+  shopper,
+  signInCookie,
+  verificationLink,
+  verifiedSignIn,
+} from "./storefront-harness"
 
 describe("Storefront email + password", () => {
   it("lets a Shopper sign up, verify their email from the link, and sign in", async () => {
@@ -146,5 +91,98 @@ describe("Storefront sessions", () => {
     vi.setSystemTime(start.getTime() + 30 * DAY + 1000)
 
     expect(await getSession(ctx, cookie)).toBeNull()
+  })
+})
+
+describe("Storefront password reset", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("emails a reset link, and answers the same whether or not the email exists", async () => {
+    const ctx = setup()
+    const { email } = shopper()
+    await verifiedSignIn(ctx, { email })
+    ctx.outbox.length = 0
+
+    const known = await ctx.post("/request-password-reset", {
+      email,
+      redirectTo: "/reset-password",
+    })
+    const unknown = await ctx.post("/request-password-reset", {
+      email: "nobody@example.com",
+      redirectTo: "/reset-password",
+    })
+
+    expect(known.status).toBe(200)
+    expect(unknown.status).toBe(200)
+    expect(await unknown.json()).toEqual(await known.json())
+    expect(ctx.outbox).toHaveLength(1)
+    expect(ctx.outbox[0].to).toBe(email)
+    expect(ctx.outbox[0].subject).toMatch(/reset/i)
+  })
+
+  it("sets a new password from the link, and the link works only once", async () => {
+    const ctx = setup()
+    const { email, password } = shopper()
+    await verifiedSignIn(ctx, { email, password })
+    const token = await requestResetToken(ctx, email)
+    const newPassword = "a brand new passphrase"
+
+    const reset = await ctx.post("/reset-password", { newPassword, token })
+    expect(reset.status).toBe(200)
+
+    expect((await ctx.post("/sign-in/email", { email, password })).status).toBe(
+      401
+    )
+    expect(
+      (await ctx.post("/sign-in/email", { email, password: newPassword }))
+        .status
+    ).toBe(200)
+
+    const again = await ctx.post("/reset-password", {
+      newPassword: "yet another passphrase",
+      token,
+    })
+    expect(again.status).toBe(400)
+    expect(await again.json()).toMatchObject({ code: "INVALID_TOKEN" })
+  })
+
+  it("rejects a link more than an hour old", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const start = new Date("2027-01-01T00:00:00Z")
+    vi.setSystemTime(start)
+    const ctx = setup()
+    const { email, password } = shopper()
+    await verifiedSignIn(ctx, { email, password })
+    const token = await requestResetToken(ctx, email)
+
+    vi.setSystemTime(start.getTime() + 61 * 60 * 1000)
+
+    const reset = await ctx.post("/reset-password", {
+      newPassword: "a brand new passphrase",
+      token,
+    })
+    expect(reset.status).toBe(400)
+    expect(await reset.json()).toMatchObject({ code: "INVALID_TOKEN" })
+    expect((await ctx.post("/sign-in/email", { email, password })).status).toBe(
+      200
+    )
+  })
+
+  it("signs the Account out of its other sessions", async () => {
+    const ctx = setup()
+    const { email, password } = shopper()
+    const laptop = await verifiedSignIn(ctx, { email, password })
+    const phone = await signInCookie(ctx, email, password)
+    const token = await requestResetToken(ctx, email)
+
+    await ctx.post("/reset-password", {
+      newPassword: "a brand new passphrase",
+      token,
+    })
+
+    expect(await getSession(ctx, laptop)).toBeNull()
+    expect(await getSession(ctx, phone)).toBeNull()
   })
 })

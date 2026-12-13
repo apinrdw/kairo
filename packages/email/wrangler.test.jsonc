@@ -1,0 +1,13 @@
+// Test-only Worker config: vitest runs the email tests inside workerd, where Miniflare
+// simulates the Email Service `send_email` binding (nothing leaves the machine).
+{
+  "name": "email-tests",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["no-reply@kairo.test"] },
+  ],
+  "vars": {
+    "EMAIL_FROM": "no-reply@kairo.test",
+  },
+}

@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
+import { GoogleButton } from "@/components/google-button"
 
 export const Route = createFileRoute("/sign-up")({ component: SignUp })
 
@@ -56,6 +57,7 @@ function SignUp() {
           Create account
         </Button>
       </form>
+      <GoogleButton label="Sign up with Google" />
       <p className="text-sm">
         Already have an account? <Link to="/sign-in">Sign in</Link>
       </p>

@@ -3,10 +3,12 @@ import { env } from "cloudflare:workers"
 import { createOTP } from "@better-auth/utils/otp"
 import type { EmailMessage } from "@workspace/email"
 import { createAdminAuth } from "../src/admin"
-import { createStorefrontAuth } from "../src/storefront"
+import { verificationLink as linkIn } from "./storefront-harness"
 
-const SHOP = "http://localhost:3000"
 const ADMIN = "http://localhost:3001"
+export { setup as shopApp } from "./storefront-harness"
+export { linkIn }
+
 export const SETUP_TOKEN = "test-setup-token"
 
 /** Wipes D1 so each test starts on a fresh deployment (no Owner yet). */
@@ -45,21 +47,6 @@ export function adminApp() {
     { sendEmail: async (message) => void outbox.push(message) }
   )
   return { auth, outbox, ...client(ADMIN, auth.handler) }
-}
-
-export function shopApp() {
-  const outbox: Array<EmailMessage> = []
-  const auth = createStorefrontAuth(
-    { ...env, BETTER_AUTH_URL: SHOP },
-    { sendEmail: async (message) => void outbox.push(message) }
-  )
-  return { auth, outbox, ...client(SHOP, auth.handler) }
-}
-
-export function linkIn(message: EmailMessage) {
-  const link = /https?:\/\/\S+/.exec(message.text)?.[0]
-  if (!link) throw new Error(`no link in email: ${message.text}`)
-  return link
 }
 
 /** The cookie a response sets (by name suffix), as `name=value`; "" if none or cleared. */
