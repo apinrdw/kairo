@@ -16,7 +16,16 @@
       "migrations_dir": "../../packages/db/migrations",
     },
   ],
+  // Cloudflare Email Service (ADR/spec 0001, #11). Sends to any recipient on Workers Paid once the
+  // sending domain is onboarded (Compute > Email Service > Email Sending). The allow-list keeps a bug
+  // from sending as any other address. Local dev sets EMAIL_DEV_CONSOLE in .dev.vars and never
+  // touches this binding. Placeholder domain: replace with the onboarded one before deploy.
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["no-reply@kairo.invalid"] },
+  ],
   "vars": {
     "BETTER_AUTH_URL": "http://localhost:3001",
+    // Must match allowed_sender_addresses above.
+    "EMAIL_FROM": "no-reply@kairo.invalid",
   },
 }
