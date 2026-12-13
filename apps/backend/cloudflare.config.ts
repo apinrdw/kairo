@@ -8,7 +8,9 @@ import { emailBindings } from "../../packages/email/cloudflare-bindings.ts"
 //
 // BETTER_AUTH_SECRET (the same value as the Storefront's), ADMIN_SETUP_TOKEN,
 // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are Worker secrets, set outside
-// this file. In `vite dev` they come from .dev.vars (see .dev.vars.example).
+// this file. They're declared as `secret` bindings in `development` only: that
+// is how `vite dev` (plugin v2) loads them from .dev.vars, and it keeps
+// `cf deploy` from refusing a deploy while one is still unset.
 const adminUrls = {
   production: "https://backend.z168.workers.dev",
   staging: "https://backend-staging.z168.workers.dev",
@@ -26,6 +28,13 @@ export default defineConfig(({ mode }) => ({
     env: {
       ...catalogBindings(mode),
       ...emailBindings(mode),
+      ...(mode === "development" && {
+        BETTER_AUTH_SECRET: { type: "secret" as const },
+        ADMIN_SETUP_TOKEN: { type: "secret" as const },
+        GOOGLE_CLIENT_ID: { type: "secret" as const },
+        GOOGLE_CLIENT_SECRET: { type: "secret" as const },
+        EMAIL_DEV_CONSOLE: { type: "secret" as const },
+      }),
       BETTER_AUTH_URL: {
         type: "text" as const,
         value:
