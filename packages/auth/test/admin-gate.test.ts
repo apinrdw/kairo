@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { staffAccess } from "../src/staff"
+import { staffAccess, staffVerdict } from "../src/staff"
 import {
   adminApp,
   cookieFrom,
@@ -49,15 +49,15 @@ describe("The Staff check", () => {
     expect(await access(admin, "")).toEqual({ ok: false, reason: "signed-out" })
   })
 
-  it("rejects a Storefront session, even under the Admin cookie name", async () => {
-    const admin = adminApp()
-    const { owner } = await setUpOwner(admin)
-    const shop = shopApp()
-    const signIn = await shop.post("/sign-in/email", owner)
-    const shopCookie = cookieFrom(signIn)
-    const replayed = shopCookie.replace(/^kairo-shop\./, "kairo-admin.")
+  // The Admin instance never loads a Storefront row (cross-app-sessions.test.ts);
+  // the Staff check refuses one anyway, should one ever reach it.
+  it("rejects a session the Storefront created", () => {
+    const storefrontSession = {
+      session: { app: "storefront", mfaPending: false, createdAt: new Date() },
+      user: { id: "u1", role: "owner" },
+    }
 
-    expect(await access(admin, replayed)).toEqual({
+    expect(staffVerdict(storefrontSession)).toEqual({
       ok: false,
       reason: "signed-out",
     })

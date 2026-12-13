@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from "better-auth"
 import { createDb, schema } from "@workspace/db"
 import { createEmailSender } from "@workspace/email"
 import type { EmailEnv, EmailSender } from "@workspace/email"
+import { scopeSessionsToApp } from "./app-sessions"
 
 /** Bindings and vars each app's Worker passes to its auth factory. */
 export interface AuthEnv extends EmailEnv {
@@ -31,7 +32,11 @@ export function sharedOptions(env: AuthEnv, app: App) {
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.BETTER_AUTH_URL],
     // transaction: false (the default): D1 has no interactive transactions.
-    database: drizzleAdapter(createDb(env.DB), { provider: "sqlite", schema }),
+    // Each instance only sees its own app's session rows (see ./app-sessions).
+    database: scopeSessionsToApp(
+      drizzleAdapter(createDb(env.DB), { provider: "sqlite", schema }),
+      app
+    ),
     user: {
       additionalFields: {
         // null = Customer only; otherwise a Staff role (owner | manager | support).
