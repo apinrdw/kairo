@@ -7,6 +7,7 @@ import { invitationsPlugin } from "./invitations"
 import { adminPasskey } from "./passkey"
 import { setupPlugin } from "./setup"
 import { socialSecondFactor } from "./social-second-factor"
+import { staffMembersPlugin } from "./staff-members"
 import { emailSender, sharedOptions } from "./shared"
 import { FRESH_AGE_SECONDS } from "./staff"
 import type { AuthDeps, AuthEnv } from "./shared"
@@ -76,6 +77,17 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
               },
             }
           },
+          // Every Admin sign-in that proves a second factor creates a session here
+          // (verify-totp, backup code, passkey), so this is the last sign-in.
+          after: async (session) => {
+            if ((session as { mfaPending?: unknown }).mfaPending !== false)
+              return
+            await env.DB.prepare(
+              "UPDATE user SET admin_signed_in_at = ? WHERE id = ?"
+            )
+              .bind(Date.now(), session.userId)
+              .run()
+          },
         },
       },
     },
@@ -127,6 +139,7 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
         appUrl: env.BETTER_AUTH_URL,
         sendEmail,
       }),
+      staffMembersPlugin({ db: env.DB }),
       // Must stay last: lets auth.api calls in server functions set cookies.
       tanstackStartCookies(),
     ],

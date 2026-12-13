@@ -7,11 +7,9 @@ import {
 import * as z from "zod"
 import { staffInvitationEmail } from "@workspace/email"
 import type { EmailSender } from "@workspace/email"
-import type { Permission } from "./access"
 import { hasFactor } from "./factor-guard"
 import { createPasswordAccount } from "./new-account"
-import { staffVerdict } from "./staff"
-import type { StaffCheckOptions, StaffDenial } from "./staff"
+import { DENIALS, requireStaff } from "./staff-endpoint"
 
 const DAY = 24 * 60 * 60 * 1000
 const INVITATION_LIFETIME = 7 * DAY
@@ -95,43 +93,6 @@ function assertPending(row: InvitationRow) {
   if (status !== "pending") {
     throw new APIError("GONE", NOT_PENDING[status])
   }
-}
-
-const DENIALS: Record<
-  StaffDenial,
-  { status: "UNAUTHORIZED" | "FORBIDDEN"; message: string }
-> = {
-  "signed-out": { status: "UNAUTHORIZED", message: "Sign in to the Admin." },
-  "second-factor-required": {
-    status: "FORBIDDEN",
-    message: "Verify your second factor first.",
-  },
-  "no-access": { status: "FORBIDDEN", message: "You have no Admin access." },
-  forbidden: { status: "FORBIDDEN", message: "Your Staff role can't do this." },
-  "stale-session": {
-    status: "FORBIDDEN",
-    message:
-      "Sign in again to do this (your sign-in is older than 10 minutes).",
-  },
-}
-
-type SessionContext = Parameters<typeof staffVerdict>[0]
-
-/** The Staff check inside an auth endpoint; throws an APIError with the denial as `code`. */
-function requireStaff(
-  found: SessionContext,
-  permission: Permission,
-  options?: StaffCheckOptions
-) {
-  const access = staffVerdict(found, permission, options)
-  if (!access.ok) {
-    const { status, message } = DENIALS[access.reason]
-    throw new APIError(status, {
-      code: access.reason.toUpperCase().replaceAll("-", "_"),
-      message,
-    })
-  }
-  return access
 }
 
 /**

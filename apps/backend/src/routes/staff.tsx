@@ -1,12 +1,14 @@
+import { useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
 import { Field, FormMessage } from "@workspace/ui/components/auth-form"
+import { StaffMembers } from "@/components/staff-members"
 import { useAuthAction } from "@/components/use-auth-action"
-import { getPendingInvitations } from "@/server/invitations"
+import { getStaffPage } from "@/server/staff-page"
 
 export const Route = createFileRoute("/staff")({
-  loader: () => getPendingInvitations(),
+  loader: () => getStaffPage(),
   errorComponent: () => (
     <main className="mx-auto max-w-2xl p-6">
       <p>Only Owners can manage Staff.</p>
@@ -15,10 +17,11 @@ export const Route = createFileRoute("/staff")({
   component: Staff,
 })
 
-/** Owners invite Staff and revoke pending invitations. */
+/** Owners manage Staff members, invite Staff and revoke pending invitations. */
 function Staff() {
-  const invitations = Route.useLoaderData()
+  const { members, invitations, viewerId } = Route.useLoaderData()
   const router = useRouter()
+  const [memberStale, setMemberStale] = useState(false)
   const invite = useAuthAction()
   const revoke = useAuthAction()
 
@@ -53,6 +56,13 @@ function Staff() {
         </Link>
       </nav>
       <h1 className="text-2xl font-medium">Staff</h1>
+
+      <StaffMembers
+        members={members}
+        viewerId={viewerId}
+        onChanged={() => router.invalidate()}
+        onStaleSession={setMemberStale}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="font-medium">Invite someone</h2>
@@ -112,7 +122,7 @@ function Staff() {
           </ul>
         )}
       </section>
-      {(invite.code ?? revoke.code) === "STALE_SESSION" && (
+      {(memberStale || (invite.code ?? revoke.code) === "STALE_SESSION") && (
         <p className="text-sm">
           <Link to="/sign-in" className="underline">
             Sign in again

@@ -26,6 +26,9 @@ export const user = sqliteTable("user", {
     false
   ),
   role: text("role"),
+  // Last Admin sign-in that proved a second factor (Staff page). Set by the Admin
+  // instance's session hook, not a Better Auth field.
+  adminSignedInAt: integer("admin_signed_in_at", { mode: "timestamp_ms" }),
 })
 
 export const session = sqliteTable(

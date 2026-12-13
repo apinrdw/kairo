@@ -18,6 +18,8 @@ const ACTION_LABELS: Record<string, string> = {
   "invitation.sent": "Sent an invitation",
   "invitation.accepted": "Accepted an invitation",
   "invitation.revoked": "Revoked an invitation",
+  "role.changed": "Changed a Staff role",
+  "staff.removed": "Removed a Staff member",
   "factors.reset": "Reset sign-in factors",
 }
 
