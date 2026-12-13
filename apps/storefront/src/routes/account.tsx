@@ -50,7 +50,7 @@ function Account() {
   }
 
   return (
-    <AuthPage title="Your account">
+    <AuthPage title="Your Account">
       <p>
         Signed in as <strong>{user.name}</strong> ({user.email})
       </p>

@@ -68,7 +68,7 @@ function Staff() {
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium">Invite someone</h2>
+        <h2 className="font-medium">Send a Staff invitation</h2>
         <p className="text-sm">
           They get an email with a link that works for 7 days. Inviting and
           revoking need a sign-in from the last 10 minutes.
@@ -87,16 +87,16 @@ function Staff() {
           </label>
           {invite.error && <FormMessage>{invite.error}</FormMessage>}
           <Button type="submit" disabled={invite.pending}>
-            Send invitation
+            Send Staff invitation
           </Button>
         </form>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium">Pending invitations</h2>
+        <h2 className="font-medium">Pending Staff invitations</h2>
         {revoke.error && <FormMessage>{revoke.error}</FormMessage>}
         {invitations.length === 0 ? (
-          <p className="text-sm">No pending invitations.</p>
+          <p className="text-sm">No pending Staff invitations.</p>
         ) : (
           <ul className="flex flex-col divide-y text-sm">
             {invitations.map((invitation) => (

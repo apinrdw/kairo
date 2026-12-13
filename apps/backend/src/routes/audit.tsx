@@ -15,9 +15,9 @@ export const Route = createFileRoute("/audit")({
 /** A label per recorded action. Rows written by other code show as written. */
 const ACTION_LABELS: Record<AuditAction, string> = {
   "setup.completed": "Completed setup",
-  "invitation.sent": "Sent an invitation",
-  "invitation.accepted": "Accepted an invitation",
-  "invitation.revoked": "Revoked an invitation",
+  "invitation.sent": "Sent a Staff invitation",
+  "invitation.accepted": "Accepted a Staff invitation",
+  "invitation.revoked": "Revoked a Staff invitation",
   "role.changed": "Changed a Staff role",
   "staff.removed": "Removed a Staff member",
   "factors.reset": "Reset sign-in factors",

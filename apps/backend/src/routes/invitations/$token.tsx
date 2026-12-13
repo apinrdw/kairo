@@ -24,11 +24,11 @@ export const Route = createFileRoute("/invitations/$token")({
 const CLOSED: Record<string, { title: string; body: string }> = {
   accepted: {
     title: "Invitation already used",
-    body: "This invitation has already been accepted. Sign in to the Admin instead.",
+    body: "This Staff invitation has already been accepted. Sign in to the Admin instead.",
   },
   revoked: {
     title: "Invitation revoked",
-    body: "An Owner revoked this invitation. Ask them for a new one.",
+    body: "An Owner revoked this Staff invitation. Ask them for a new one.",
   },
   expired: {
     title: "Invitation expired",
@@ -51,7 +51,7 @@ function Invitation() {
     return (
       <AuthPage title="Invitation not found">
         <p>
-          This invitation link isn't valid. Check that you copied all of it.
+          This Staff invitation link isn't valid. Check that you copied all of it.
         </p>
       </AuthPage>
     )
@@ -149,7 +149,7 @@ function SignInOrUp({
   return (
     <AuthPage title="Join Kairo Admin">
       <p className="text-sm">
-        This invitation is for <strong>{email}</strong>.{" "}
+        This Staff invitation is for <strong>{email}</strong>.{" "}
         {signingUp
           ? "Create your Account, or sign in if you already have one."
           : "Sign in to your Account."}
@@ -207,7 +207,7 @@ function WrongAccount({
   return (
     <AuthPage title="Wrong Account">
       <p>
-        You're signed in with a different email. This invitation is for{" "}
+        You're signed in with a different email. This Staff invitation is for{" "}
         <strong>{email}</strong>.
       </p>
       <Button onClick={() => void signOut()}>Sign out</Button>

@@ -29,11 +29,11 @@ export function GoogleButton({ label }: { label: string }) {
 
 const GOOGLE_ERRORS: Record<string, string> = {
   account_not_linked:
-    "An account with this email already exists. Verify your email from the link we sent you, then sign in with Google.",
+    "An Account with this email already exists. Verify your email from the link we sent you, then sign in with Google.",
   email_does_not_match:
-    "That Google account uses a different email from this account.",
+    "That Google account uses a different email from this Account.",
   account_already_linked_to_different_user:
-    "That Google account already belongs to another Kairo account.",
+    "That Google account already belongs to another Kairo Account.",
   unable_to_link_account:
     "Google hasn't verified that account's email, so it can't be linked.",
 }
