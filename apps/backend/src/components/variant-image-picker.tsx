@@ -1,4 +1,5 @@
-import type { ProductImage, Variant } from "@workspace/catalog"
+import type { ProductImage } from "@workspace/catalog"
+import type { StaffVariant } from "@workspace/auth/catalog"
 import { setVariantImage } from "@/server/images"
 import type { RunCommand } from "@/lib/use-command"
 
@@ -8,7 +9,7 @@ export function VariantImagePicker({
   images,
   run,
 }: {
-  variant: Variant
+  variant: StaffVariant
   images: ProductImage[]
   run: RunCommand
 }) {

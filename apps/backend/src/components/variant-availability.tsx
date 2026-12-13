@@ -1,5 +1,5 @@
 import { Button } from "@workspace/ui/components/button"
-import type { Variant } from "@workspace/catalog"
+import type { StaffVariant } from "@workspace/auth/catalog"
 import { setVariantAvailability } from "@/server/products"
 import type { RunCommand } from "@/lib/use-command"
 
@@ -11,7 +11,7 @@ export function VariantAvailability({
   variant,
   run,
 }: {
-  variant: Variant
+  variant: StaffVariant
   run: RunCommand
 }) {
   return (

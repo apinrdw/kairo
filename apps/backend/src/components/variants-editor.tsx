@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { Button } from "@workspace/ui/components/button"
-import type { ProductDetail, Variant } from "@workspace/catalog"
+import type { StaffProductDetail, StaffVariant } from "@workspace/auth/catalog"
 import { createVariant, removeVariant } from "@/server/options"
 import type { RunCommand } from "@/lib/use-command"
 import { PricingForm } from "@/components/variant-pricing-form"
@@ -14,9 +14,11 @@ import { VariantAvailability } from "@/components/variant-availability"
  */
 export function VariantsEditor({
   product,
+  canWriteStock,
   run,
 }: {
-  product: ProductDetail
+  product: StaffProductDetail
+  canWriteStock: boolean
   run: RunCommand
 }) {
   const labels = new Map(
@@ -24,7 +26,7 @@ export function VariantsEditor({
       option.values.map((value) => [value.id, value.label] as const)
     )
   )
-  const combination = (variant: Variant) =>
+  const combination = (variant: StaffVariant) =>
     variant.optionValueIds.map((id) => labels.get(id)).join(" / ")
 
   return (
@@ -50,7 +52,9 @@ export function VariantsEditor({
                 Remove Variant
               </Button>
             </div>
-            <PricingForm variant={variant} run={run} />
+            <fieldset disabled={!canWriteStock} className="contents">
+              <PricingForm variant={variant} run={run} />
+            </fieldset>
             <VariantImagePicker
               variant={variant}
               images={product.images}
@@ -68,7 +72,7 @@ function NewVariantForm({
   product,
   run,
 }: {
-  product: ProductDetail
+  product: StaffProductDetail
   run: RunCommand
 }) {
   const [chosen, setChosen] = useState<Partial<Record<string, string>>>({})

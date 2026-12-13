@@ -48,6 +48,14 @@ export const getStaffMember = staffFn.handler(({ context }) => ({
   ...context.staff,
   canReadAudit: hasPermission(context.staff.role, { audit: ["read"] }),
   canManageStaff: hasPermission(context.staff.role, { staff: ["invite"] }),
+  // The catalog pages hide or disable what the role can't do; the server
+  // refuses those calls anyway (catalog-access.ts).
+  canWriteCatalog: hasPermission(context.staff.role, { catalog: ["write"] }),
+  canReadStock: hasPermission(context.staff.role, { stock: ["read"] }),
+  canWriteStock: hasPermission(context.staff.role, {
+    catalog: ["write"],
+    stock: ["write"],
+  }),
 }))
 
 /**

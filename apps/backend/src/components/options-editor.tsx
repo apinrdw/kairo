@@ -2,7 +2,8 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import type { Option, ProductDetail } from "@workspace/catalog"
+import type { Option } from "@workspace/catalog"
+import type { StaffProductDetail } from "@workspace/auth/catalog"
 import {
   addOption,
   addOptionValue,
@@ -30,7 +31,7 @@ export function OptionsEditor({
   product,
   run,
 }: {
-  product: ProductDetail
+  product: StaffProductDetail
   run: RunCommand
 }) {
   const optionIds = product.options.map((option) => option.id)

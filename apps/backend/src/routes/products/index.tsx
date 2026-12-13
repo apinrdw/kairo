@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import type { ProductStatus } from "@workspace/catalog"
 import { createProduct, listProducts } from "@/server/products"
+import { getStaffMember } from "@/server/staff"
 import { useCommand } from "@/lib/use-command"
 import { ProductDetailsForm } from "@/components/product-details-form"
 import { StatusBadge, statusLabels } from "@/components/status-badge"
@@ -14,12 +15,18 @@ export const Route = createFileRoute("/products/")({
   validateSearch: (search: Record<string, unknown>) =>
     isStatus(search.status) ? { status: search.status } : {},
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => listProducts({ data: deps }),
+  loader: async ({ deps }) => {
+    const [products, staff] = await Promise.all([
+      listProducts({ data: deps }),
+      getStaffMember(),
+    ])
+    return { products, staff }
+  },
   component: ProductsScreen,
 })
 
 function ProductsScreen() {
-  const products = Route.useLoaderData()
+  const { products, staff } = Route.useLoaderData()
   const { status } = Route.useSearch()
   const navigate = useNavigate()
   const { error, run } = useCommand()
@@ -28,31 +35,34 @@ function ProductsScreen() {
     <main className="mx-auto flex max-w-3xl flex-col gap-8 p-6">
       <h1 className="text-2xl font-medium">Products</h1>
 
-      <section aria-labelledby="new-product" className="flex flex-col gap-3">
-        <h2 id="new-product" className="text-lg font-medium">
-          New Product
-        </h2>
-        <ProductDetailsForm
-          submitLabel="Create Draft"
-          onSubmit={(details) =>
-            run(async () => {
-              const created = await createProduct({ data: details })
-              if (created.ok) {
-                await navigate({
-                  to: "/products/$id",
-                  params: { id: created.value.id },
-                })
-              }
-              return created
-            })
-          }
-        />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </section>
+      {/* Only roles with `catalog: write` create Products (not Support). */}
+      {staff.canWriteCatalog && (
+        <section aria-labelledby="new-product" className="flex flex-col gap-3">
+          <h2 id="new-product" className="text-lg font-medium">
+            New Product
+          </h2>
+          <ProductDetailsForm
+            submitLabel="Create Draft"
+            onSubmit={(details) =>
+              run(async () => {
+                const created = await createProduct({ data: details })
+                if (created.ok) {
+                  await navigate({
+                    to: "/products/$id",
+                    params: { id: created.value.id },
+                  })
+                }
+                return created
+              })
+            }
+          />
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="all-products" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">

@@ -10,27 +10,37 @@ import {
   listCategories,
   renameCategory,
 } from "@/server/categories"
+import { getStaffMember } from "@/server/staff"
 import { useCommand } from "@/lib/use-command"
 import type { RunCommand } from "@/lib/use-command"
 
 export const Route = createFileRoute("/categories")({
-  loader: () => listCategories(),
+  loader: async () => {
+    const [categories, staff] = await Promise.all([
+      listCategories(),
+      getStaffMember(),
+    ])
+    return { categories, staff }
+  },
   component: CategoriesScreen,
 })
 
 function CategoriesScreen() {
-  const categories = Route.useLoaderData()
+  const { categories, staff } = Route.useLoaderData()
   const { error, run } = useCommand()
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <h1 className="text-2xl font-medium">Categories</h1>
 
-      <NameForm
-        label="New Category name"
-        submitLabel="Create"
-        onSubmit={(name) => run(() => createCategory({ data: { name } }))}
-      />
+      {/* Support only reads Categories; the server refuses changes anyway. */}
+      {staff.canWriteCatalog && (
+        <NameForm
+          label="New Category name"
+          submitLabel="Create"
+          onSubmit={(name) => run(() => createCategory({ data: { name } }))}
+        />
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -41,11 +51,13 @@ function CategoriesScreen() {
       {categories.length === 0 ? (
         <p className="text-muted-foreground">No Categories yet.</p>
       ) : (
-        <ul className="flex flex-col divide-y">
-          {categories.map((category) => (
-            <CategoryRow key={category.id} category={category} run={run} />
-          ))}
-        </ul>
+        <fieldset disabled={!staff.canWriteCatalog} className="contents">
+          <ul className="flex flex-col divide-y">
+            {categories.map((category) => (
+              <CategoryRow key={category.id} category={category} run={run} />
+            ))}
+          </ul>
+        </fieldset>
       )}
     </main>
   )
