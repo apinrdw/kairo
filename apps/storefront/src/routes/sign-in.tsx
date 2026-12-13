@@ -3,17 +3,27 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
+import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 
 export const Route = createFileRoute("/sign-in")({
-  validateSearch: (search: Record<string, unknown>): { reset?: true } =>
-    search.reset === true || search.reset === "true" ? { reset: true } : {},
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { reset?: true; error?: string } => ({
+    ...(search.reset === true || search.reset === "true"
+      ? { reset: true as const }
+      : {}),
+    // Set by Better Auth when a Google round trip fails.
+    ...(typeof search.error === "string" ? { error: search.error } : {}),
+  }),
   component: SignIn,
 })
 
 function SignIn() {
-  const { reset } = Route.useSearch()
+  const { reset, error: googleError } = Route.useSearch()
   const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    googleErrorMessage(googleError)
+  )
   const [pending, setPending] = useState(false)
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -62,6 +72,7 @@ function SignIn() {
           Sign in
         </Button>
       </form>
+      <GoogleButton label="Sign in with Google" />
       <p className="text-sm">
         New to Kairo? <Link to="/sign-up">Create an account</Link>
       </p>

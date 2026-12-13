@@ -13,3 +13,13 @@ export const getSession = createServerFn({ method: "GET" }).handler(
       : null
   }
 )
+
+/** Provider ids of the signed-in Customer's sign-in methods ("credential" = email + password). */
+export const getSignInMethods = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const accounts = await getAuth().api.listUserAccounts({
+      headers: getRequestHeaders(),
+    })
+    return accounts.map((account) => account.providerId)
+  }
+)
