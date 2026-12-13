@@ -4,9 +4,14 @@ import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
 
-export const Route = createFileRoute("/sign-in")({ component: SignIn })
+export const Route = createFileRoute("/sign-in")({
+  validateSearch: (search: Record<string, unknown>): { reset?: true } =>
+    search.reset === true || search.reset === "true" ? { reset: true } : {},
+  component: SignIn,
+})
 
 function SignIn() {
+  const { reset } = Route.useSearch()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -35,6 +40,12 @@ function SignIn() {
 
   return (
     <AuthPage title="Sign in">
+      {reset && (
+        <p role="status" className="text-sm">
+          Your password has been changed and you've been signed out everywhere.
+          Sign in with your new password.
+        </p>
+      )}
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
         <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field
@@ -43,6 +54,9 @@ function SignIn() {
           type="password"
           autoComplete="current-password"
         />
+        <Link to="/forgot-password" className="text-sm">
+          Forgot your password?
+        </Link>
         {error && <FormMessage>{error}</FormMessage>}
         <Button type="submit" disabled={pending}>
           Sign in
