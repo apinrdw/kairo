@@ -92,7 +92,8 @@ export function optionCommands(db: CatalogDb) {
 
   return {
     /**
-     * Staff: add an Option with at least one value to a Draft Product.
+     * Staff: add an Option with at least one value to a Draft Product that
+     * has never been Published (it changes every Variant's combination).
      * Its existing Variants all get the first value, so every Variant keeps
      * exactly one value per Option.
      */
@@ -133,12 +134,7 @@ export function optionCommands(db: CatalogDb) {
                 ).as("position"),
               })
               .from(products)
-              .where(
-                and(
-                  eq(products.id, input.productId),
-                  eq(products.status, "draft")
-                )
-              )
+              .where(and(eq(products.id, input.productId), neverPublishedDraft))
           )
           .onConflictDoNothing()
           .returning({ id: options.id }),
@@ -172,7 +168,9 @@ export function optionCommands(db: CatalogDb) {
 
       const product = await findStatus(input.productId)
       if (!product) return productNotFound(input.productId)
-      if (product.status !== "draft") return optionsLocked(input.productId)
+      if (product.publishedAt || product.status !== "draft") {
+        return optionsLocked(input.productId)
+      }
       return fail({
         code: "option-name-taken",
         name,
@@ -546,7 +544,7 @@ const optionsLocked = (productId: string) =>
     code: "options-locked",
     productId,
     message:
-      "Options can only be added, removed or reordered while the Product is Draft.",
+      "Options can only be reordered while the Product is Draft, and added or removed only if it has never been Published.",
   })
 
 const productNotFound = (id: string) =>

@@ -480,6 +480,26 @@ describe("Options once a Product is Published", () => {
     expect(optionsOf(await productOrFail(shirt.id))).toEqual([])
   })
 
+  it("still refuses to add an Option after moving back to Draft", async () => {
+    const shirt = await publishedProduct()
+    succeeded(
+      await catalog().changeProductStatus({ id: shirt.id, status: "draft" })
+    )
+
+    const added = await catalog().addOption({
+      productId: shirt.id,
+      name: "Size",
+      values: ["S"],
+    })
+
+    // It would give every Variant, already in someone's history, a new value.
+    expect(added).toMatchObject({
+      ok: false,
+      error: { code: "options-locked", productId: shirt.id },
+    })
+    expect(optionsOf(await productOrFail(shirt.id))).toEqual([])
+  })
+
   it("refuses to remove an Option", async () => {
     const shirt = await publishedProduct([{ name: "Size", values: ["S", "M"] }])
 
