@@ -28,7 +28,7 @@ npm run seed:staff -- --email you@example.com --password 'at least 8 chars' --na
 npm run seed:staff -- --email you@example.com --password '…' --remote   # the real D1 (needs `wrangler login`)
 ```
 
-A deployed Admin needs the `BETTER_AUTH_SECRET` secret (`wrangler secret put BETTER_AUTH_SECRET`) and a `BETTER_AUTH_URL` var with its public origin.
+A deployed Admin needs the `BETTER_AUTH_SECRET` secret (`wrangler secret put BETTER_AUTH_SECRET`) and a `BETTER_AUTH_URL` var with its public origin. Set the var once on the `kairo-admin` Worker (Cloudflare dashboard → Settings → Variables, or `wrangler deploy --var BETTER_AUTH_URL:https://admin.example.com`); it isn't in `apps/backend/wrangler.jsonc` (local dev uses `http://localhost:3001`), and that file's `keep_vars: true` keeps later `wrangler deploy`s from deleting it.
 
 ## Checks and builds
 

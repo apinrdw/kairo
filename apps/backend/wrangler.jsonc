@@ -17,6 +17,10 @@
   ],
   // Product images: the same bucket as the other app (originals only).
   "r2_buckets": [{ "binding": "IMAGES_BUCKET", "bucket_name": "kairo-images" }],
+  // BETTER_AUTH_URL is set on the deployed Worker (dashboard or
+  // `wrangler deploy --var`), not here, so local dev keeps its localhost
+  // fallback. keep_vars stops `wrangler deploy` from deleting it.
+  "keep_vars": true,
   "vars": {
     // Public origin of the bucket (its custom domain, never r2.dev), with
     // Image Transformations on that zone. Placeholder: set it before the
