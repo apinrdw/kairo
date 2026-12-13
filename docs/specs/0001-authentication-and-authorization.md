@@ -2,7 +2,7 @@
 
 Status: agreed design, not built yet
 Branch: `feat/better-auth-access`
-Terms: [`GLOSSARY.md`](../../GLOSSARY.md). Decisions: [ADR 0001](../adr/0001-admin-as-separate-app.md), [0002](../adr/0002-cf-cli-and-vite-plugin-v2.md), [0004](../adr/0004-cloudflare-d1-as-database.md), [0005](../adr/0005-one-account-per-app-sessions.md), [0006](../adr/0006-better-auth-mounted-per-app.md).
+Terms: [`GLOSSARY.md`](../../GLOSSARY.md). Decisions: [ADR 0001](../adr/0001-admin-as-separate-app.md), [0002](../adr/0002-cf-cli-and-vite-plugin-v2.md), [0004](../adr/0004-cloudflare-d1-as-database.md), [0005](../adr/0005-infisical-secrets-injected-at-deploy.md), [0006](../adr/0006-one-account-per-app-sessions.md), [0007](../adr/0007-better-auth-mounted-per-app.md).
 
 ## Goal
 

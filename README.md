@@ -19,15 +19,19 @@ The folder name `backend` refers to the Admin app, not to an API server. See [`G
 
 Both apps run as Cloudflare Workers (Cloudflare Vite plugin v2, one `cloudflare.config.ts` per app) and bind the same D1 database. Locally they share one D1 state folder, `.wrangler/state` at the repo root.
 
+The apps' secrets come from Infisical. Before the first `npm run dev`, log in and pull them into each app's `.dev.vars`:
+
 ```bash
 npm install
-cp apps/storefront/.dev.vars.example apps/storefront/.dev.vars   # use the same BETTER_AUTH_SECRET
-cp apps/backend/.dev.vars.example apps/backend/.dev.vars         # in both files
+npx infisical login
+npm run env:pull            # writes apps/storefront/.dev.vars and apps/backend/.dev.vars
 npm run db:migrate:local    # apply migrations to the local D1
 npm run dev          # start every app
 npm run dev -w storefront   # start only the Storefront
 npm run dev -w backend      # start only the Admin
 ```
+
+Without Infisical access, copy each app's `.dev.vars.example` to `.dev.vars` instead and use the same `BETTER_AUTH_SECRET` in both.
 
 With `EMAIL_DEV_CONSOLE=1` in `.dev.vars`, emails (such as the verification link or a Staff invitation) are printed to the dev server's console instead of being sent.
 
@@ -35,7 +39,7 @@ With `EMAIL_DEV_CONSOLE=1` in `.dev.vars`, emails (such as the verification link
 
 The first time you open the Admin, its setup wizard creates the first Owner. It asks for `ADMIN_SETUP_TOKEN` from `apps/backend/.dev.vars`. After that, Owners add Staff members with Staff invitations from the Staff page.
 
-A deployed app needs its Worker secrets, set with `npx cf workers secrets` or in the dashboard: `BETTER_AUTH_SECRET` (the same value on all four Workers), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, plus `ADMIN_SETUP_TOKEN` on `backend` and `backend-staging`. `BETTER_AUTH_URL`, `EMAIL_FROM` and the `EMAIL` binding are set per mode in each app's `cloudflare.config.ts`.
+Deployed Workers get their secrets from Infisical at deploy time: `BETTER_AUTH_SECRET` (the same value in both apps), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, plus `ADMIN_SETUP_TOKEN` for the Admin. See [Secrets in `docs/deployment.md`](docs/deployment.md#secrets-infisical). `BETTER_AUTH_URL`, `EMAIL_FROM` and the `EMAIL` binding are set per mode in each app's `cloudflare.config.ts`.
 
 ## Database changes
 
@@ -46,7 +50,7 @@ npm run db:generate -- --name <what-changed>
 npm run db:migrate:local
 ```
 
-Never edit a migration that has been applied. After changing a `cloudflare.config.ts`, regenerate its binding types with `npm run cf-typegen -w <app>`.
+Never edit a migration that has been applied. Apply the chain to a deployed database with `npm run db:migrate:remote -- --env staging` (or `production`), which uses your `cf auth login`. After changing a `cloudflare.config.ts`, regenerate its binding types with `npm run cf-typegen -w <app>`.
 
 ## Checks and builds
 

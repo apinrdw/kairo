@@ -6,16 +6,28 @@ import { emailBindings } from "../../packages/email/cloudflare-bindings.ts"
 // deploys the `backend` Worker, `staging` deploys `backend-staging`, and
 // `development` (`vite dev`) uses the shared local D1 and R2 state.
 //
-// BETTER_AUTH_SECRET (the same value as the Storefront's), ADMIN_SETUP_TOKEN,
-// GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are Worker secrets, set outside
-// this file. They're declared as `secret` bindings in `development` only: that
-// is how `vite dev` (plugin v2) loads them from .dev.vars, and it keeps
-// `cf deploy` from refusing a deploy while one is still unset.
+// Secrets (BETTER_AUTH_SECRET, the same value as the Storefront's;
+// ADMIN_SETUP_TOKEN; GOOGLE_CLIENT_ID; GOOGLE_CLIENT_SECRET) are not set here.
+// They come from Infisical: the deploy scripts upload them with every version
+// (ADR 0005, secrets.env), and `vite dev` reads .dev.vars, which
+// `npm run env:pull` writes. They're declared as `secret` bindings in
+// `development` only: that is how `vite dev` (plugin v2) loads them from
+// .dev.vars.
 const adminUrls = {
   production: "https://backend.z168.workers.dev",
   staging: "https://backend-staging.z168.workers.dev",
   development: "http://localhost:3001",
 }
+
+// Staging also serves Previews from `<branch>-backend-staging.z168.workers.dev`,
+// so Better Auth takes its base URL from the request host when the host
+// matches one of these (packages/auth). Production keeps one fixed URL.
+const adminAllowedHosts: Record<string, string> = {
+  staging:
+    "backend-staging.z168.workers.dev,*-backend-staging.z168.workers.dev",
+}
+
+const text = (value: string) => ({ type: "text" as const, value })
 
 export default defineConfig(({ mode }) => ({
   worker: {
@@ -35,13 +47,15 @@ export default defineConfig(({ mode }) => ({
         GOOGLE_CLIENT_SECRET: { type: "secret" as const },
         EMAIL_DEV_CONSOLE: { type: "secret" as const },
       }),
-      BETTER_AUTH_URL: {
-        type: "text" as const,
-        value:
-          adminUrls[
-            mode === "staging" || mode === "development" ? mode : "production"
-          ],
-      },
+      BETTER_AUTH_URL: text(
+        adminUrls[
+          mode === "staging" || mode === "development" ? mode : "production"
+        ]
+      ),
+      ...(mode &&
+        adminAllowedHosts[mode] && {
+          BETTER_AUTH_ALLOWED_HOSTS: text(adminAllowedHosts[mode]),
+        }),
     },
   },
 }))

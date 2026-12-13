@@ -1,5 +1,5 @@
-// Worker secrets: set on the deployed Workers outside cloudflare.config.ts
-// (`npx cf workers secrets`), and in `vite dev` read from .dev.vars. The
+// Worker secrets: kept in Infisical and uploaded with each deploy (ADR 0005,
+// secrets.env); in `vite dev` read from .dev.vars (`npm run env:pull`). The
 // generated .cloudflare/types only knows the bindings the config declares.
 declare namespace Cloudflare {
   interface Env {

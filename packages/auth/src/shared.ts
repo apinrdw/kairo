@@ -12,6 +12,13 @@ export interface AuthEnv extends EmailEnv {
   BETTER_AUTH_SECRET: string
   /** This app's own origin, e.g. http://localhost:3000. */
   BETTER_AUTH_URL: string
+  /**
+   * Comma-separated hosts this app is also served from, e.g. staging's
+   * `<branch>-backend-staging.z168.workers.dev` Previews. When set, Better Auth
+   * takes its base URL (and so trusted origins and OAuth callbacks) from the
+   * request host if it matches, else falls back to BETTER_AUTH_URL.
+   */
+  BETTER_AUTH_ALLOWED_HOSTS?: string
 }
 
 /** Overrides for tests; production uses the defaults built from env. */
@@ -25,12 +32,12 @@ export type App = "storefront" | "admin"
 
 /**
  * Options both apps' instances share. They point at the same D1 and agree on the
- * Account schema (ADR 0006). Each factory layers its own differences on top.
+ * Account schema (ADR 0007). Each factory layers its own differences on top.
  */
 export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
   return {
     appName: "Kairo",
-    baseURL: env.BETTER_AUTH_URL,
+    baseURL: baseURL(env),
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.BETTER_AUTH_URL],
     // transaction: false (the default): D1 has no interactive transactions.
@@ -50,7 +57,7 @@ export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
     },
     session: {
       additionalFields: {
-        // Which app created the session (ADR 0005). Set by the hook below, never by clients.
+        // Which app created the session (ADR 0006). Set by the hook below, never by clients.
         app: { type: "string", required: false, input: false },
       },
     },
@@ -67,6 +74,23 @@ export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
   } satisfies BetterAuthOptions
+}
+
+/**
+ * One fixed URL, or, where Previews serve the app from other hosts (staging),
+ * the request's host if it is on the allowlist (ADR 0005).
+ */
+function baseURL(env: AuthEnv): NonNullable<BetterAuthOptions["baseURL"]> {
+  const allowedHosts = (env.BETTER_AUTH_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((host) => host.trim())
+    .filter(Boolean)
+  if (!allowedHosts.length) return env.BETTER_AUTH_URL
+  return {
+    allowedHosts,
+    protocol: "https",
+    fallback: env.BETTER_AUTH_URL,
+  }
 }
 
 const MINUTE = 60

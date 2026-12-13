@@ -5,11 +5,13 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
+    "env:pull": "npm run env:pull -w backend -w storefront",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "db:migrate:local": "turbo db:migrate:local",
+    "db:migrate:remote": "npm run db:migrate:remote -w @workspace/catalog --",
     "fallow": "fallow",
     "fallow:audit": "fallow audit",
     "db:generate": "npm run db:generate -w @workspace/catalog --"
@@ -28,5 +30,8 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "allowScripts": {
+    "@infisical/cli@0.45.21": true
+  }
 }
