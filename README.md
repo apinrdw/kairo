@@ -1,21 +1,48 @@
-# shadcn/ui monorepo template
+# Kairo
 
-This is a TanStack Start monorepo template with shadcn/ui.
+Kairo is an ecommerce website. This repo is a TanStack Start monorepo using npm workspaces, Turborepo and shadcn/ui.
+
+## Layout
+
+| Folder            | Package         | What it is                                    | Dev port |
+| ----------------- | --------------- | --------------------------------------------- | -------- |
+| `apps/storefront` | `storefront`    | The **Storefront**: the customer-facing shop  | 3000     |
+| `apps/backend`    | `backend`       | The **Admin**: the staff-only back-office     | 3001     |
+| `packages/ui`     | `@workspace/ui` | Shared components and theme used by both apps | n/a      |
+
+The folder name `backend` refers to the Admin app, not to an API server. See [`GLOSSARY.md`](GLOSSARY.md) for the domain terms and [ADR 0001](docs/adr/0001-admin-as-separate-app.md) for why the Admin is a separate app.
+
+## Getting started
+
+```bash
+npm install
+npm run dev          # start every app
+npm run dev -w storefront   # start only the Storefront
+npm run dev -w backend      # start only the Admin
+```
+
+## Checks and builds
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
 
 ## Adding components
 
-To add components to your app, run the following command at the root of your `web` app:
+Run `shadcn add` from the repo root and point it at either app:
 
 ```bash
-pnpm dlx shadcn@latest add button -c apps/web
+npx shadcn@latest add button -c apps/storefront
 ```
 
-This will place the ui components in the `packages/ui/src/components` directory.
+This places the components in `packages/ui/src/components`, where both apps can use them.
 
 ## Using components
 
-To use the components in your app, import them from the `ui` package.
+Import components from the `ui` package:
 
 ```tsx
-import { Button } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button"
 ```
