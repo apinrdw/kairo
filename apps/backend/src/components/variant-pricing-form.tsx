@@ -3,7 +3,8 @@ import type { FormEvent } from "react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { formatPrice } from "@workspace/catalog/format"
-import type { Fulfilment, Variant } from "@workspace/catalog"
+import type { Fulfilment } from "@workspace/catalog"
+import type { StaffVariant } from "@workspace/auth/catalog"
 import { updateVariant } from "@/server/products"
 import type { RunCommand } from "@/lib/use-command"
 import { Field } from "@/components/product-details-form"
@@ -22,12 +23,15 @@ const fulfilmentOptions = Object.entries(fulfilmentLabels) as [
   string,
 ][]
 
-/** Price, Compare-at price, fulfilment and Stock of one Variant. */
+/**
+ * Price, Compare-at price, fulfilment and Stock of one Variant. The Stock field
+ * shows only when the server sent Stock, i.e. the role has `stock: read`.
+ */
 export function PricingForm({
   variant,
   run,
 }: {
-  variant: Variant
+  variant: StaffVariant
   run: RunCommand
 }) {
   const [price, setPrice] = useState(amount(variant.price))
@@ -35,7 +39,8 @@ export function PricingForm({
     amount(variant.compareAtPrice)
   )
   const [fulfilment, setFulfilment] = useState<Fulfilment>(variant.fulfilment)
-  const [stock, setStock] = useState(amount(variant.stock))
+  const showsStock = variant.stock !== undefined
+  const [stock, setStock] = useState(amount(variant.stock ?? null))
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -96,7 +101,7 @@ export function PricingForm({
           </label>
         ))}
       </fieldset>
-      {fulfilment === "physical" && (
+      {showsStock && fulfilment === "physical" && (
         <Field label="Stock">
           <Input
             required
@@ -109,7 +114,7 @@ export function PricingForm({
         </Field>
       )}
       <Button type="submit" className="self-start">
-        Save price and Stock
+        {showsStock ? "Save price and Stock" : "Save price"}
       </Button>
     </form>
   )

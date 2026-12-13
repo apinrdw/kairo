@@ -24,17 +24,26 @@ import { ProductCategoriesForm } from "@/components/product-categories-form"
 import { ProductGallery } from "@/components/product-gallery"
 import { VariantImagePicker } from "@/components/variant-image-picker"
 import { getImageDelivery } from "@/server/images"
+import { getStaffMember } from "@/server/staff"
 
 export const Route = createFileRoute("/products/$id")({
   loader: async ({ params }) => {
-    const [product, categories, assigned, imageDelivery] = await Promise.all([
-      getProduct({ data: { id: params.id } }),
-      listCategories(),
-      listProductCategories({ data: { productId: params.id } }),
-      getImageDelivery(),
-    ])
+    const [product, categories, assigned, imageDelivery, staff] =
+      await Promise.all([
+        getProduct({ data: { id: params.id } }),
+        listCategories(),
+        listProductCategories({ data: { productId: params.id } }),
+        getImageDelivery(),
+        getStaffMember(),
+      ])
     if (!product.ok) throw notFound()
-    return { ...product.value, categories, assigned, imageDelivery }
+    return {
+      product: product.value,
+      categories,
+      assigned,
+      imageDelivery,
+      staff,
+    }
   },
   component: ProductScreen,
 })
@@ -47,7 +56,8 @@ const moves: { to: ProductStatus; label: string }[] = [
 ]
 
 function ProductScreen() {
-  const product = Route.useLoaderData()
+  const { product, categories, assigned, imageDelivery, staff } =
+    Route.useLoaderData()
   const { error, run } = useCommand()
   const navigate = useNavigate()
   // A Product with no Options has one default Variant and no pickers.
@@ -72,113 +82,130 @@ function ProductScreen() {
         </p>
       )}
 
-      <section aria-label="Product status" className="flex gap-2">
-        {moves
-          .filter((move) => move.to !== product.status)
-          .map((move) => (
+      {/* Support only reads: no status moves, and every form below is disabled.
+          The server refuses those calls anyway (catalog-access.ts). */}
+      {staff.canWriteCatalog && (
+        <section aria-label="Product status" className="flex gap-2">
+          {moves
+            .filter((move) => move.to !== product.status)
+            .map((move) => (
+              <Button
+                key={move.to}
+                variant="outline"
+                onClick={() =>
+                  run(() =>
+                    changeProductStatus({
+                      data: { id: product.id, status: move.to },
+                    })
+                  )
+                }
+              >
+                {move.label}
+              </Button>
+            ))}
+          {/* Only a never-published Draft can go; the catalog checks it too. */}
+          {product.status === "draft" && product.publishedAt === null && (
             <Button
-              key={move.to}
-              variant="outline"
-              onClick={() =>
-                run(() =>
-                  changeProductStatus({
-                    data: { id: product.id, status: move.to },
-                  })
+              variant="destructive"
+              className="ml-auto"
+              onClick={() => {
+                if (!window.confirm(`Delete "${product.name}" for good?`))
+                  return
+                void run(
+                  () => deleteProduct({ data: { id: product.id } }),
+                  () => navigate({ to: "/products" })
                 )
-              }
+              }}
             >
-              {move.label}
+              Delete Product
             </Button>
-          ))}
-        {/* Only a never-published Draft can go; the catalog checks it too. */}
-        {product.status === "draft" && product.publishedAt === null && (
-          <Button
-            variant="destructive"
-            className="ml-auto"
-            onClick={() => {
-              if (!window.confirm(`Delete "${product.name}" for good?`)) return
-              void run(
-                () => deleteProduct({ data: { id: product.id } }),
-                () => navigate({ to: "/products" })
-              )
-            }}
-          >
-            Delete Product
-          </Button>
-        )}
-      </section>
-
-      <section aria-labelledby="details" className="flex flex-col gap-3">
-        <h2 id="details" className="text-lg font-medium">
-          Details
-        </h2>
-        <ProductDetailsForm
-          key={product.updatedAt.getTime()}
-          initial={product}
-          submitLabel="Save details"
-          onSubmit={(details) =>
-            run(() => updateProduct({ data: { id: product.id, ...details } }))
-          }
-        />
-      </section>
-
-      <section aria-labelledby="options" className="flex flex-col gap-3">
-        <h2 id="options" className="text-lg font-medium">
-          Options
-        </h2>
-        <OptionsEditor product={product} run={run} />
-      </section>
-
-      <section aria-labelledby="images" className="flex flex-col gap-3">
-        <h2 id="images" className="text-lg font-medium">
-          Images
-        </h2>
-        <ProductGallery
-          productId={product.id}
-          images={product.images}
-          delivery={product.imageDelivery}
-          run={run}
-        />
-      </section>
-
-      {defaultVariant ? (
-        <section aria-labelledby="pricing" className="flex flex-col gap-3">
-          <h2 id="pricing" className="text-lg font-medium">
-            Price and Stock
-          </h2>
-          <VariantAvailability variant={defaultVariant} run={run} />
-          <PricingForm
-            key={defaultVariant.id}
-            variant={defaultVariant}
-            run={run}
-          />
-          <VariantImagePicker
-            variant={defaultVariant}
-            images={product.images}
-            run={run}
-          />
-        </section>
-      ) : (
-        <section aria-labelledby="variants" className="flex flex-col gap-3">
-          <h2 id="variants" className="text-lg font-medium">
-            Variants
-          </h2>
-          <VariantsEditor product={product} run={run} />
+          )}
         </section>
       )}
 
-      <section aria-labelledby="categories" className="flex flex-col gap-3">
-        <h2 id="categories" className="text-lg font-medium">
-          Categories
-        </h2>
-        <ProductCategoriesForm
-          key={product.assigned.map((category) => category.id).join()}
-          productId={product.id}
-          categories={product.categories}
-          assigned={product.assigned}
-          run={run}
-        />
-      </section>
+      <fieldset
+        disabled={!staff.canWriteCatalog}
+        className="contents"
+        aria-label={staff.canWriteCatalog ? undefined : "Read only"}
+      >
+        <section aria-labelledby="details" className="flex flex-col gap-3">
+          <h2 id="details" className="text-lg font-medium">
+            Details
+          </h2>
+          <ProductDetailsForm
+            key={product.updatedAt.getTime()}
+            initial={product}
+            submitLabel="Save details"
+            onSubmit={(details) =>
+              run(() => updateProduct({ data: { id: product.id, ...details } }))
+            }
+          />
+        </section>
+
+        <section aria-labelledby="options" className="flex flex-col gap-3">
+          <h2 id="options" className="text-lg font-medium">
+            Options
+          </h2>
+          <OptionsEditor product={product} run={run} />
+        </section>
+
+        <section aria-labelledby="images" className="flex flex-col gap-3">
+          <h2 id="images" className="text-lg font-medium">
+            Images
+          </h2>
+          <ProductGallery
+            productId={product.id}
+            images={product.images}
+            delivery={imageDelivery}
+            run={run}
+          />
+        </section>
+
+        {defaultVariant ? (
+          <section aria-labelledby="pricing" className="flex flex-col gap-3">
+            <h2 id="pricing" className="text-lg font-medium">
+              {staff.canReadStock ? "Price and Stock" : "Price"}
+            </h2>
+            <VariantAvailability variant={defaultVariant} run={run} />
+            <fieldset disabled={!staff.canWriteStock} className="contents">
+              <PricingForm
+                key={defaultVariant.id}
+                variant={defaultVariant}
+                run={run}
+              />
+            </fieldset>
+            <VariantImagePicker
+              variant={defaultVariant}
+              images={product.images}
+              run={run}
+            />
+          </section>
+        ) : (
+          <section aria-labelledby="variants" className="flex flex-col gap-3">
+            <h2 id="variants" className="text-lg font-medium">
+              Variants
+            </h2>
+            <VariantsEditor
+              product={product}
+              canWriteStock={staff.canWriteStock}
+              run={run}
+            />
+          </section>
+        )}
+
+        <section aria-labelledby="categories" className="flex flex-col gap-3">
+          <h2 id="categories" className="text-lg font-medium">
+            Categories
+          </h2>
+          <ProductCategoriesForm
+            key={assigned.map((category) => category.id).join()}
+            productId={product.id}
+            categories={categories}
+            assigned={assigned}
+            run={run}
+          />
+        </section>
+      </fieldset>
     </main>
   )
 }
