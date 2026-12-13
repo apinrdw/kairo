@@ -30,6 +30,10 @@ export const updateProduct = createServerFn({ method: "POST" })
   .validator(productDetails.extend({ id: z.string() }))
   .handler(({ context, data }) => context.catalog.updateProduct(data))
 
+export const deleteProduct = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string() }))
+  .handler(({ context, data }) => context.catalog.deleteProduct(data))
+
 export const changeProductStatus = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string(), status }))
   .handler(({ context, data }) => context.catalog.changeProductStatus(data))

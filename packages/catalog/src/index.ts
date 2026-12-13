@@ -28,7 +28,7 @@ export function createCatalog(d1: D1Database, images?: R2Bucket) {
   return {
     ...categoryCommands(db),
     ...imageCommands(db, images),
-    ...productCommands(db),
+    ...productCommands(db, images),
     ...optionCommands(db),
     ...variantCommands(db),
     ...storefrontQueries(db),

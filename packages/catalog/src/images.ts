@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm"
-import { imageColumns } from "./gallery"
+import { imageColumns, requireBucket } from "./gallery"
 import { readImageFormat } from "./image-format"
 import { nextPosition, reorder, sameMembers } from "./positions"
 import { productNotFound } from "./products"
@@ -13,12 +13,7 @@ import type { Result } from "./result"
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 export function imageCommands(db: CatalogDb, bucket: R2Bucket | undefined) {
-  function imagesBucket(): R2Bucket {
-    if (!bucket) {
-      throw new Error("Pass the R2 bucket to createCatalog to change images.")
-    }
-    return bucket
-  }
+  const imagesBucket = () => requireBucket(bucket)
 
   return {
     /**

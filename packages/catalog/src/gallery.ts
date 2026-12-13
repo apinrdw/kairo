@@ -31,3 +31,11 @@ export function findImages(
     .where(eq(productImages.productId, productId))
     .orderBy(asc(productImages.position), asc(productImages.id))
 }
+
+/** The R2 bucket, which only the commands that change images need. */
+export function requireBucket(bucket: R2Bucket | undefined): R2Bucket {
+  if (!bucket) {
+    throw new Error("Pass the R2 bucket to createCatalog to change images.")
+  }
+  return bucket
+}

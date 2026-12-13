@@ -12,11 +12,20 @@ import {
 } from "drizzle-orm"
 import { fail, ok } from "./result"
 import { alias } from "drizzle-orm/sqlite-core"
-import { products, variants } from "./schema"
+import {
+  optionValues,
+  options,
+  productCategories,
+  productImages,
+  products,
+  variantOptionValues,
+  variants,
+} from "./schema"
 import { slugify } from "./slug"
 import { findOptions } from "./options"
 import { findVariants } from "./variants"
-import { findImages } from "./gallery"
+import { findImages, requireBucket } from "./gallery"
+import { neverPublishedDraft } from "./history"
 import type { ProductImage } from "./gallery"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
@@ -56,7 +65,7 @@ const productColumns = {
   publishedAt: products.publishedAt,
 }
 
-export function productCommands(db: CatalogDb) {
+export function productCommands(db: CatalogDb, bucket?: R2Bucket) {
   const buyableVariant = db
     .select({ id: variants.id })
     .from(variants)
@@ -201,6 +210,75 @@ export function productCommands(db: CatalogDb) {
         message:
           "Give the Product at least one available Variant with a price before publishing it.",
       })
+    },
+
+    /**
+     * Staff: delete a Draft Product that has never been Published, with its
+     * Variants, Options, Category memberships and images (originals in R2
+     * too). A Product that was ever Published may be in someone's history,
+     * so it can only be Archived.
+     */
+    async deleteProduct(input: { id: string }): Promise<Result<null>> {
+      const deletable = exists(
+        db
+          .select({ id: products.id })
+          .from(products)
+          .where(and(eq(products.id, input.id), neverPublishedDraft))
+      )
+      const productOptions = db
+        .select({ id: options.id })
+        .from(options)
+        .where(eq(options.productId, input.id))
+
+      // One batch (ADR 0002), every statement guarded by the same rule, so
+      // either all of the Product goes or none of it does.
+      const [, , , , , images, deleted] = await db.batch([
+        db
+          .delete(variantOptionValues)
+          .where(
+            and(
+              inArray(variantOptionValues.optionId, productOptions),
+              deletable
+            )
+          ),
+        db
+          .delete(variants)
+          .where(and(eq(variants.productId, input.id), deletable)),
+        db
+          .delete(optionValues)
+          .where(
+            and(inArray(optionValues.optionId, productOptions), deletable)
+          ),
+        db
+          .delete(options)
+          .where(and(eq(options.productId, input.id), deletable)),
+        db
+          .delete(productCategories)
+          .where(and(eq(productCategories.productId, input.id), deletable)),
+        db
+          .delete(productImages)
+          .where(and(eq(productImages.productId, input.id), deletable))
+          .returning({ key: productImages.key }),
+        db
+          .delete(products)
+          .where(and(eq(products.id, input.id), neverPublishedDraft))
+          .returning({ id: products.id }),
+      ])
+      if (deleted.length > 0) {
+        if (images.length > 0) {
+          await requireBucket(bucket).delete(images.map(({ key }) => key))
+        }
+        return ok(null)
+      }
+
+      return (await findProduct(input.id))
+        ? fail({
+            code: "product-not-deletable",
+            id: input.id,
+            message:
+              "Only a Draft Product that has never been Published can be deleted. Archive it instead.",
+          })
+        : productNotFound(input.id)
     },
 
     /** Admin: one Product with its Variants. */

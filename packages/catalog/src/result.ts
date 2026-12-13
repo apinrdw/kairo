@@ -31,6 +31,7 @@ export type DomainError =
       message: string
     }
   | { code: "product-not-publishable"; id: string; message: string }
+  | { code: "product-not-deletable"; id: string; message: string }
   | { code: "invalid-price"; message: string }
   | { code: "compare-at-price-not-higher"; message: string }
   | { code: "stock-required"; message: string }

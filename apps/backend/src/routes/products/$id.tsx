@@ -1,8 +1,14 @@
-import { Link, createFileRoute, notFound } from "@tanstack/react-router"
+import {
+  Link,
+  createFileRoute,
+  notFound,
+  useNavigate,
+} from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
 import type { ProductStatus } from "@workspace/catalog"
 import {
   changeProductStatus,
+  deleteProduct,
   getProduct,
   updateProduct,
 } from "@/server/products"
@@ -43,6 +49,7 @@ const moves: { to: ProductStatus; label: string }[] = [
 function ProductScreen() {
   const product = Route.useLoaderData()
   const { error, run } = useCommand()
+  const navigate = useNavigate()
   // A Product with no Options has one default Variant and no pickers.
   const defaultVariant =
     product.options.length === 0 ? product.variants.at(0) : undefined
@@ -83,6 +90,22 @@ function ProductScreen() {
               {move.label}
             </Button>
           ))}
+        {/* Only a never-published Draft can go; the catalog checks it too. */}
+        {product.status === "draft" && product.publishedAt === null && (
+          <Button
+            variant="destructive"
+            className="ml-auto"
+            onClick={() => {
+              if (!window.confirm(`Delete "${product.name}" for good?`)) return
+              void run(
+                () => deleteProduct({ data: { id: product.id } }),
+                () => navigate({ to: "/products" })
+              )
+            }}
+          >
+            Delete Product
+          </Button>
+        )}
       </section>
 
       <section aria-labelledby="details" className="flex flex-col gap-3">

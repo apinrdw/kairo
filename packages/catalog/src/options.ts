@@ -1,16 +1,7 @@
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  inArray,
-  isNull,
-  ne,
-  notExists,
-  sql,
-} from "drizzle-orm"
+import { and, asc, eq, exists, inArray, ne, notExists, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
+import { neverPublishedDraft } from "./history"
 import { nextPosition, reorder, sameMembers } from "./positions"
 import { fail, ok } from "./result"
 import {
@@ -471,15 +462,6 @@ export function optionCommands(db: CatalogDb) {
     },
   }
 }
-
-/**
- * Inside a statement that joins `products`: the Product is Draft and has
- * never been Published, so nothing about it can be in anyone's history yet.
- */
-const neverPublishedDraft = and(
-  eq(products.status, "draft"),
-  isNull(products.publishedAt)
-)
 
 const optionValuesLocked = (productId: string) =>
   fail({
