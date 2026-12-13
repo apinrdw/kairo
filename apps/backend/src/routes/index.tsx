@@ -25,6 +25,12 @@ function Home() {
       <Link to="/categories" className="underline underline-offset-4">
         Categories
       </Link>
+      <Link to="/staff" className="underline underline-offset-4">
+        Staff
+      </Link>
+      <Link to="/change-password" className="underline underline-offset-4">
+        Change password
+      </Link>
       <Button variant="outline" onClick={signOut}>
         Sign out
       </Button>
