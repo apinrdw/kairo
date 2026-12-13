@@ -1,14 +1,24 @@
 import { adminAuthClient } from "@workspace/auth/client/admin"
+import { STAFF_ROLES, isStaffRole } from "@workspace/auth/access"
 import type { StaffMember, StaffRole } from "@workspace/auth/staff"
 import { Button } from "@workspace/ui/components/button"
 import { FormMessage } from "@workspace/ui/components/auth-form"
 import { useAuthAction } from "./use-auth-action"
 
-const ROLES: Array<{ value: StaffRole; label: string }> = [
-  { value: "owner", label: "Owner" },
-  { value: "manager", label: "Manager" },
-  { value: "support", label: "Support" },
-]
+const ROLE_LABELS: Record<StaffRole, string> = {
+  owner: "Owner",
+  manager: "Manager",
+  support: "Support",
+}
+
+/** One `<option>` per Staff role, for role pickers. */
+export function StaffRoleOptions() {
+  return STAFF_ROLES.map((role) => (
+    <option key={role} value={role}>
+      {ROLE_LABELS[role]}
+    </option>
+  ))
+}
 
 function factorsLabel(member: StaffMember) {
   const factors = [
@@ -107,16 +117,13 @@ export function StaffMembers({
                 aria-label={`Staff role of ${member.name}`}
                 value={member.role}
                 disabled={action.pending}
-                onChange={(event) =>
-                  void changeRole(member, event.target.value as StaffRole)
-                }
+                onChange={(event) => {
+                  const role = event.target.value
+                  if (isStaffRole(role)) void changeRole(member, role)
+                }}
                 className="h-9 rounded-md border bg-transparent px-2"
               >
-                {ROLES.map((role) => (
-                  <option key={role.value} value={role.value}>
-                    {role.label}
-                  </option>
-                ))}
+                <StaffRoleOptions />
               </select>
               {member.id !== viewerId && (
                 <Button

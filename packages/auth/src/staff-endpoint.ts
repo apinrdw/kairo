@@ -22,8 +22,11 @@ export const DENIALS: Record<
   },
 }
 
-/** The Staff check inside an auth endpoint; throws an APIError with the denial as `code`. */
-export function requireStaff(
+/**
+ * The Staff check inside an auth endpoint; throws an APIError with the denial as
+ * `code`. (The Admin app's server functions use `requireStaff` middleware instead.)
+ */
+export function assertStaffEndpoint(
   found: SignedIn | null | undefined,
   permission: Permission,
   options?: StaffCheckOptions

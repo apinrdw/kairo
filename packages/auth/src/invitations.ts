@@ -9,11 +9,11 @@ import { staffInvitationEmail } from "@workspace/email"
 import type { EmailSender } from "@workspace/email"
 import { hasFactor } from "./factor-guard"
 import { createPasswordAccount } from "./new-account"
-import { DENIALS, requireStaff } from "./staff-endpoint"
+import { STAFF_ROLES } from "./access"
+import { DENIALS, assertStaffEndpoint } from "./staff-endpoint"
 
 const DAY = 24 * 60 * 60 * 1000
 const INVITATION_LIFETIME = 7 * DAY
-const STAFF_ROLES = ["owner", "manager", "support"] as const
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest(
@@ -123,7 +123,7 @@ export function invitationsPlugin({
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["invite"] },
             { fresh: true }
@@ -309,7 +309,7 @@ export function invitationsPlugin({
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["invite"] },
             { fresh: true }

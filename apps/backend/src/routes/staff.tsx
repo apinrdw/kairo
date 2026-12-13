@@ -3,7 +3,8 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
 import { Field, FormMessage } from "@workspace/ui/components/auth-form"
-import { StaffMembers } from "@/components/staff-members"
+import { isStaffRole } from "@workspace/auth/access"
+import { StaffMembers, StaffRoleOptions } from "@/components/staff-members"
 import { useAuthAction } from "@/components/use-auth-action"
 import { getStaffPage } from "@/server/staff-page"
 
@@ -29,10 +30,12 @@ function Staff() {
     event.preventDefault()
     const formElement = event.currentTarget
     const form = new FormData(formElement)
+    const role = form.get("role")
+    if (!isStaffRole(role)) return
     const result = await invite.run(() =>
       adminAuthClient.staff.invitations.send({
         email: String(form.get("email")),
-        role: String(form.get("role")) as "owner" | "manager" | "support",
+        role,
       })
     )
     if (!result.error) {
@@ -79,9 +82,7 @@ function Staff() {
               defaultValue="support"
               className="h-9 rounded-md border bg-transparent px-2"
             >
-              <option value="support">Support</option>
-              <option value="manager">Manager</option>
-              <option value="owner">Owner</option>
+              <StaffRoleOptions />
             </select>
           </label>
           {invite.error && <FormMessage>{invite.error}</FormMessage>}

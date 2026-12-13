@@ -13,6 +13,7 @@
     "./storefront": "./src/storefront.ts",
     "./admin": "./src/admin.ts",
     "./staff": "./src/staff.ts",
+    "./access": "./src/access.ts",
     "./client/storefront": "./src/client/storefront.ts",
     "./client/admin": "./src/client/admin.ts"
   },

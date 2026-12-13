@@ -5,11 +5,9 @@ import {
   sessionMiddleware,
 } from "better-auth/api"
 import * as z from "zod"
-import { isStaffRole } from "./access"
+import { STAFF_ROLES, isStaffRole } from "./access"
 import type { StaffRole } from "./access"
-import { requireStaff } from "./staff-endpoint"
-
-const STAFF_ROLES = ["owner", "manager", "support"] as const
+import { assertStaffEndpoint } from "./staff-endpoint"
 
 /**
  * SQL condition, true while an Account whose current role is bound at `param` may lose it without
@@ -70,7 +68,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["change-role"] },
             { fresh: true }
@@ -119,7 +117,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["remove"] },
             { fresh: true }
@@ -173,7 +171,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["reset-factors"] },
             { fresh: true }
