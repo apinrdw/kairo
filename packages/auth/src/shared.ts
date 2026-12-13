@@ -25,7 +25,7 @@ export type App = "storefront" | "admin"
 
 /**
  * Options both apps' instances share. They point at the same D1 and agree on the
- * Account schema (ADR 0004). Each factory layers its own differences on top.
+ * Account schema (ADR 0006). Each factory layers its own differences on top.
  */
 export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
   return {
@@ -50,7 +50,7 @@ export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
     },
     session: {
       additionalFields: {
-        // Which app created the session (ADR 0002). Set by the hook below, never by clients.
+        // Which app created the session (ADR 0005). Set by the hook below, never by clients.
         app: { type: "string", required: false, input: false },
       },
     },

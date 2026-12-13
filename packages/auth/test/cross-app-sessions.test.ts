@@ -12,7 +12,7 @@ beforeEach(freshDatabase)
 
 // Both apps sign cookies with the same secret, so a session token from one app
 // verifies under the other app's cookie name. Each instance must only ever see
-// the session rows its own app created (ADR 0002).
+// the session rows its own app created (ADR 0005).
 
 const HOUR = 60 * 60 * 1000
 

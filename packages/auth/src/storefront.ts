@@ -23,7 +23,7 @@ export function createStorefrontAuth(
   const sendEmail = emailSender(env, deps)
   return betterAuth({
     ...shared,
-    // Own cookie names: browsers share cookies across ports on localhost (ADR 0002).
+    // Own cookie names: browsers share cookies across ports on localhost (ADR 0005).
     advanced: { ...shared.advanced, cookiePrefix: "kairo-shop" },
     session: {
       ...shared.session,

@@ -2,7 +2,7 @@
 
 Status: agreed design, not built yet
 Branch: `feat/better-auth-access`
-Terms: [`GLOSSARY.md`](../../GLOSSARY.md). Decisions: [ADR 0001](../adr/0001-admin-as-separate-app.md), [0002](../adr/0002-one-account-per-app-sessions.md), [0003](../adr/0003-cloudflare-d1-drizzle.md), [0004](../adr/0004-better-auth-mounted-per-app.md).
+Terms: [`GLOSSARY.md`](../../GLOSSARY.md). Decisions: [ADR 0001](../adr/0001-admin-as-separate-app.md), [0002](../adr/0002-cf-cli-and-vite-plugin-v2.md), [0004](../adr/0004-cloudflare-d1-as-database.md), [0005](../adr/0005-one-account-per-app-sessions.md), [0006](../adr/0006-better-auth-mounted-per-app.md).
 
 ## Goal
 
@@ -20,13 +20,13 @@ Customers can sign in on the Storefront, and Guests can still check out. Staff m
 
 ### Packages
 
-| Package                  | Contents                                                                                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db` (new)      | Drizzle schema for D1 (Better Auth tables plus Kairo tables), migrations, and `createDb(d1)`.                                                                                            |
-| `packages/auth` (new)    | Shared Better Auth options, the access-control statement and roles, and two factories: `createStorefrontAuth(env)` and `createAdminAuth(env)`. Also matching client helpers for each app. |
-| `packages/email` (new)   | `sendEmail` on top of the Cloudflare Email Service binding, plus templates for verification, password reset and Staff invitation emails.                                               |
+| Package                | Contents                                                                                                                                                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/catalog`     | The D1 database's one Drizzle schema and migration chain (ADR 0004). The Better Auth and Staff tables live in `src/auth/schema.ts`, and `@workspace/catalog/auth` hands them to `packages/auth`. (Originally planned as a separate `packages/db`.) |
+| `packages/auth` (new)  | Shared Better Auth options, the access-control statement and roles, and two factories: `createStorefrontAuth(env)` and `createAdminAuth(env)`. Also matching client helpers for each app.                                                          |
+| `packages/email` (new) | `sendEmail` on top of the Cloudflare Email Service binding, plus templates for verification, password reset and Staff invitation emails.                                                                                                           |
 
-Both apps deploy as Cloudflare Workers, using the Cloudflare Vite plugin and a `wrangler.jsonc` for each app. Both bind the **same** D1 database and the same `BETTER_AUTH_SECRET`. D1 bindings exist only per request, so each request builds its auth instance from `env`. That instance can be cached per isolate, keyed by the binding.
+Both apps deploy as Cloudflare Workers, using the Cloudflare Vite plugin v2 and a `cloudflare.config.ts` for each app (ADR 0002), which sets the D1 binding, the `send_email` binding and `BETTER_AUTH_URL` per mode. Both bind the **same** D1 database and the same `BETTER_AUTH_SECRET`. D1 bindings exist only per request, so each request builds its auth instance from `env`. That instance can be cached per isolate, keyed by the binding.
 
 Each app mounts its handler as a TanStack Start server route at `/api/auth/$`. Server functions and route `beforeLoad` read the session through the app's own instance. Use Better Auth's TanStack Start cookie plugin.
 
@@ -43,19 +43,19 @@ The Drizzle schema is the **union** of the tables and columns that both instance
 - `staff_audit_event`: id, actorUserId (null for the setup wizard), action, subjectUserId, subjectEmail, details (JSON), createdAt. Append-only.
 - `setup_state`, or a check for "any user with role `owner`": decides whether the setup wizard is open
 
-Migrations: drizzle-kit generates SQL, and `wrangler d1 migrations apply` applies it. Use the Better Auth CLI only to check that the schema has every field it needs.
+Migrations: drizzle-kit generates SQL into `packages/catalog/migrations`, and `wrangler d1 migrations apply` applies it. Use the Better Auth CLI only to check that the schema has every field it needs.
 
 ### Instance differences
 
-| Setting           | Storefront                                          | Admin                                                                     |
-| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| Cookie prefix     | `kairo-shop`                                        | `kairo-admin` (separate names are required, because localhost shares cookies across ports) |
-| Session lifetime  | 30 days, rolling (`updateAge` about 1 day)          | 12 hours, absolute (no rolling)                                           |
-| Fresh-session age | default                                             | 10 minutes, for sensitive actions                                         |
-| Sign-up           | email + password, Google                            | **off** (the setup wizard and invitations go through custom endpoints)    |
-| Sign-in           | email + password (verified only), Google, passkey   | email + password or Google, then TOTP; or passkey alone                   |
-| Plugins           | passkey                                             | passkey, twoFactor (TOTP + backup codes), admin (access control), custom `staff` plugin |
-| `trustedOrigins`  | Storefront origin                                   | Admin origin                                                              |
+| Setting           | Storefront                                        | Admin                                                                                      |
+| ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Cookie prefix     | `kairo-shop`                                      | `kairo-admin` (separate names are required, because localhost shares cookies across ports) |
+| Session lifetime  | 30 days, rolling (`updateAge` about 1 day)        | 12 hours, absolute (no rolling)                                                            |
+| Fresh-session age | default                                           | 10 minutes, for sensitive actions                                                          |
+| Sign-up           | email + password, Google                          | **off** (the setup wizard and invitations go through custom endpoints)                     |
+| Sign-in           | email + password (verified only), Google, passkey | email + password or Google, then TOTP; or passkey alone                                    |
+| Plugins           | passkey                                           | passkey, twoFactor (TOTP + backup codes), admin (access control), custom `staff` plugin    |
+| `trustedOrigins`  | Storefront origin                                 | Admin origin                                                                               |
 
 The Storefront instance does **not** load the twoFactor plugin. A Staff member with TOTP turned on can still sign in to the Storefront with just their password. That is intended, because the second factor protects the Admin only.
 
@@ -65,14 +65,14 @@ The Storefront instance does **not** load the twoFactor plugin. A Staff member w
 
 Defined once in `packages/auth` with Better Auth's `createAccessControl`:
 
-| Resource → action                         | Owner | Manager | Support |
-| ----------------------------------------- | :---: | :-----: | :-----: |
-| catalog: read / write                     | ✓ / ✓ | ✓ / ✓   | ✓ / –   |
-| order: read / write                       | ✓ / ✓ | ✓ / ✓   | ✓ / –   |
-| stock: read / write                       | ✓ / ✓ | ✓ / ✓   | – / –   |
-| customer: read                            | ✓     | ✓       | ✓       |
-| staff: read / invite / change-role / remove / reset-factors | ✓ all | – | – |
-| audit: read                               | ✓     | –       | –       |
+| Resource → action                                           | Owner | Manager | Support |
+| ----------------------------------------------------------- | :---: | :-----: | :-----: |
+| catalog: read / write                                       | ✓ / ✓ |  ✓ / ✓  |  ✓ / –  |
+| order: read / write                                         | ✓ / ✓ |  ✓ / ✓  |  ✓ / –  |
+| stock: read / write                                         | ✓ / ✓ |  ✓ / ✓  |  – / –  |
+| customer: read                                              |   ✓   |    ✓    |    ✓    |
+| staff: read / invite / change-role / remove / reset-factors | ✓ all |    –    |    –    |
+| audit: read                                                 |   ✓   |    –    |    –    |
 
 New resources are added here as Admin features land. Support never gets a write action, and refunds are not a Support action.
 
@@ -139,12 +139,12 @@ An Admin session is valid only if it was created by **passkey sign-in**, or by p
 
 - Rate limits: Better Auth's built-in limits, with storage in the database (Workers memory doesn't persist between requests). Use tighter custom rules for `/sign-in/*`, `/two-factor/*` and the setup endpoint.
 - Every origin is listed in `trustedOrigins`, so Better Auth's CSRF and origin checks stay on.
-- Secrets per Worker: `BETTER_AUTH_SECRET` (shared by both apps), `ADMIN_SETUP_TOKEN` (Admin only), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, plus each app's `BETTER_AUTH_URL`.
+- Secrets per Worker: `BETTER_AUTH_SECRET` (shared by both apps), `ADMIN_SETUP_TOKEN` (Admin only), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Each app's `BETTER_AUTH_URL` and `EMAIL_FROM` are plain vars in its `cloudflare.config.ts`.
 - Passkeys: the RP ID is each app's own hostname, so a passkey made on the Storefront does not work on the Admin. Staff members enroll a separate passkey in the Admin.
 
 ## Suggested slices
 
-1. **Foundation:** `packages/db` (D1 + Drizzle + migrations), `packages/email`, `packages/auth` shared core, Cloudflare Workers config for both apps, `/api/auth/$` mounted in each app, the `session.app` tag.
+1. **Foundation:** the D1 schema and migrations (now in `packages/catalog`), `packages/email`, `packages/auth` shared core, Cloudflare Workers config for both apps, `/api/auth/$` mounted in each app, the `session.app` tag.
 2. **Storefront auth:** sign up (with verification), sign in, reset password, Google, passkeys, account page.
 3. **Admin gate + setup wizard:** `requireStaff`, the access-control roles, the Admin sign-in page, TOTP enrollment and verification, passkey sign-in, `/setup`.
 4. **Admin second-factor hardening:** check the Google-plus-TOTP path, fresh-session checks, backup codes.

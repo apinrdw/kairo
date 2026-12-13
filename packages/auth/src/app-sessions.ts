@@ -9,7 +9,7 @@ type AdapterFactory = (options: BetterAuthOptions) => DBAdapter
 
 /**
  * Scopes every session lookup and write of one instance to the rows its own app
- * created (`session.app`, ADR 0002).
+ * created (`session.app`, ADR 0005).
  *
  * Both apps sign cookies with the same secret, so a token from one app verifies
  * under the other app's cookie name. Without this, the Storefront would accept an

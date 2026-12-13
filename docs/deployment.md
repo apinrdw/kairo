@@ -23,9 +23,9 @@ Both apps bind the same catalog resources, defined once in `packages/catalog/clo
 | `staging`     | `kairo-staging`            | `kairo-images-staging` | placeholder until #32              |
 | `development` | local, shared by both apps | local `kairo-images`   | ignored (originals from `/images`) |
 
-`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32). The Admin also needs the `BETTER_AUTH_SECRET` Worker secret. `BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`.
+`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32). Both apps also need their Worker secrets: `BETTER_AUTH_SECRET` (the same value on all four Workers), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, plus `ADMIN_SETUP_TOKEN` on the Admin Workers. `BETTER_AUTH_URL`, `EMAIL_FROM` and the Email Service `EMAIL` binding are set per mode in each app's `cloudflare.config.ts` (`packages/email/cloudflare-bindings.ts` for the email parts; the sender address is a placeholder until the sending domain is onboarded). The first Owner is created with the Admin's setup wizard at `/setup` once the migrations are applied.
 
-`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the staff seed script use it. The apps never read it.
+`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests and `npm run db:migrate:local` use it. It holds the database's one migration chain: catalog tables plus the Account and Staff tables of spec 0001. The apps never read it.
 
 ## Release flow
 
