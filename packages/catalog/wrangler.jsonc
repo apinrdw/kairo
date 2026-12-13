@@ -1,0 +1,36 @@
+// Not a deployed Worker. This config lets the catalog package apply its
+// migrations to the shared local D1 and gives the tests their D1 binding.
+// Keep the local D1 id and bucket name in sync with the `development` mode in
+// cloudflare-bindings.ts, which both apps' cloudflare.config.ts use.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "kairo-catalog",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kairo",
+      "database_id": "00000000-0000-4000-8000-00000000d1d1",
+      "migrations_dir": "migrations",
+      "migrations_pattern": "migrations/*/migration.sql",
+    },
+  ],
+  // Product images (originals only). Local state lives in <repo>/.wrangler/state.
+  "r2_buckets": [{ "binding": "IMAGES_BUCKET", "bucket_name": "kairo-images" }],
+  "env": {
+    // `npm run seed:staff -- --remote`: the same database, reached remotely.
+    "remote": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "kairo",
+          "database_id": "00000000-0000-4000-8000-00000000d1d1",
+          "migrations_dir": "migrations",
+          "migrations_pattern": "migrations/*/migration.sql",
+          "remote": true,
+        },
+      ],
+    },
+  },
+}

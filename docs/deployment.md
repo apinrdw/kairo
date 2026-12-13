@@ -13,6 +13,20 @@ Both apps run on Cloudflare Workers. They're built with the Cloudflare Vite plug
 
 Each app's `cloudflare.config.ts` picks the Worker from the build mode. A build without `--mode` uses `production`, and `--mode staging` targets the `-staging` Worker.
 
+## Bindings per mode
+
+Both apps bind the same catalog resources, defined once in `packages/catalog/cloudflare-bindings.ts`:
+
+| Mode          | D1 database                | R2 bucket              | `IMAGES_BASE_URL`                  |
+| ------------- | -------------------------- | ---------------------- | ---------------------------------- |
+| `production`  | `kairo`                    | `kairo-images`         | placeholder until #32              |
+| `staging`     | `kairo-staging`            | `kairo-images-staging` | placeholder until #32              |
+| `development` | local, shared by both apps | local `kairo-images`   | ignored (originals from `/images`) |
+
+`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32). The Admin also needs the `BETTER_AUTH_SECRET` Worker secret. `BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`.
+
+`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the staff seed script use it. The apps never read it.
+
 ## Release flow
 
 1. Open a PR from your feature branch into `staging`. Workers Builds posts a preview URL on the PR.

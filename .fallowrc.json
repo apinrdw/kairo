@@ -22,7 +22,7 @@
     "css-broken-reference": "error"
   },
   "duplicates": {
-    "ignore": ["**/routeTree.gen.ts"]
+    "ignore": ["**/routeTree.gen.ts", "packages/catalog/src/auth/schema.ts"]
   },
   "overrides": [
     {

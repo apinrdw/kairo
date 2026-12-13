@@ -10,3 +10,5 @@ coverage/
 pnpm-lock.yaml
 .pnpm-store/
 **/routeTree.gen.ts
+**/migrations/
+**/worker-configuration.d.ts
