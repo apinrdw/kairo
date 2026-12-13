@@ -1,10 +1,6 @@
 import { betterAuth } from "better-auth"
 import type { BetterAuthPlugin } from "better-auth"
-import {
-  APIError,
-  createAuthMiddleware,
-  getSessionFromCtx,
-} from "better-auth/api"
+import { APIError, createAuthMiddleware } from "better-auth/api"
 import { admin } from "better-auth/plugins"
 import { adminAc } from "better-auth/plugins/admin/access"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
@@ -29,22 +25,20 @@ export interface StaffAuthOptions {
 }
 
 /**
- * authenticateStaff holds back Staff with a one-time password from Admin
- * server functions; this does the same for the admin plugin's own HTTP
- * endpoints (/api/auth/admin/*), which bypass the Admin's middleware.
+ * The admin plugin's endpoints (/admin/*) are only for the server: the
+ * Admin manages Staff through its own server functions (`staffAccounts`,
+ * which calls `auth.api` with no request). Over HTTP they would bypass the
+ * Admin's middleware and offer far more than it does (impersonation, bans,
+ * roles, other people's passwords), so every HTTP call to them is refused.
  */
-const holdBackOneTimePasswordSessions = createAuthMiddleware(async (ctx) => {
-  if (!ctx.path.startsWith("/admin/")) return
-  const session = await getSessionFromCtx(ctx)
-  if (
-    (session?.user as { mustChangePassword?: boolean } | undefined)
-      ?.mustChangePassword
-  ) {
+const refuseAdminEndpointsOverHttp = createAuthMiddleware((ctx) => {
+  if (ctx.path.startsWith("/admin/") && ctx.request) {
     throw new APIError("FORBIDDEN", {
-      code: "PASSWORD_CHANGE_REQUIRED",
-      message: "Change your one-time password to continue.",
+      code: "ADMIN_ENDPOINT_NOT_AVAILABLE",
+      message: "Manage Staff from the Admin.",
     })
   }
+  return Promise.resolve()
 })
 
 /**
@@ -72,7 +66,7 @@ export function createStaffAuth(d1: D1Database, options: StaffAuthOptions) {
         },
       },
     },
-    hooks: { before: holdBackOneTimePasswordSessions },
+    hooks: { before: refuseAdminEndpointsOverHttp },
     plugins: [
       // One role: every Staff member may manage every other Staff member.
       admin({

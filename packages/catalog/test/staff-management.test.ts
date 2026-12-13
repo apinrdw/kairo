@@ -198,6 +198,50 @@ describe("Removing Staff", () => {
     expect(await staffAccounts.listStaff()).toHaveLength(1)
   })
 
+  it("refuses the admin plugin's endpoints over HTTP, even to Staff", async () => {
+    // The Admin manages Staff only through its own server functions, so none
+    // of these may be called straight from a browser.
+    const endpoints = [
+      ["impersonate-user", { userId: "" }],
+      ["set-role", { userId: "", role: "staff" }],
+      ["ban-user", { userId: "" }],
+      ["set-user-password", { userId: "", newPassword: "taken over!" }],
+      ["update-user", { userId: "", data: { mustChangePassword: false } }],
+      ["remove-user", { userId: "" }],
+      [
+        "create-user",
+        { email: "eve@kairo.test", password: "12345678", name: "Eve" },
+      ],
+    ] as const
+    const { staffAccounts } = await signedInAna()
+    const added = await staffAccounts.addStaff(budi)
+    if (!added.ok) throw new Error(added.error.message)
+    const session = await signIn(ana.email, ana.password)
+    session.headers.set("content-type", "application/json")
+    session.headers.set("origin", "http://localhost:3001")
+
+    const statuses = []
+    for (const [endpoint, body] of endpoints) {
+      const response = await auth().handler(
+        new Request(`http://localhost:3001/api/auth/admin/${endpoint}`, {
+          method: "POST",
+          headers: session.headers,
+          body: JSON.stringify(
+            "userId" in body ? { ...body, userId: added.value.id } : body
+          ),
+        })
+      )
+      statuses.push([endpoint, response.status])
+    }
+
+    expect(statuses).toEqual(endpoints.map(([endpoint]) => [endpoint, 403]))
+    expect(await staffAccounts.listStaff()).toMatchObject([
+      { email: "ana@kairo.test" },
+      { email: "budi@kairo.test", mustChangePassword: true },
+    ])
+    expect((await signIn(budi.email, budi.password)).status).toBe(200)
+  })
+
   it("reports a Staff member who no longer exists", async () => {
     const { staffAccounts } = await signedInAna()
 
