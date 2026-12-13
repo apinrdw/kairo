@@ -15,7 +15,10 @@ const HOUR = 60 * 60
 const DAY = 24 * HOUR
 
 /** The Storefront's Better Auth instance: Customer sign-up and sign-in, by password, Google or passkey. */
-export function createStorefrontAuth(env: StorefrontAuthEnv, deps: AuthDeps = {}) {
+export function createStorefrontAuth(
+  env: StorefrontAuthEnv,
+  deps: AuthDeps = {}
+) {
   const shared = sharedOptions(env, "storefront")
   const sendEmail = emailSender(env, deps)
   return betterAuth({

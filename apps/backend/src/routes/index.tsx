@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
+import { Passkeys } from "@workspace/ui/components/passkeys"
 import { getStaffMember } from "@/server/staff"
 
 export const Route = createFileRoute("/")({
@@ -24,6 +25,10 @@ function Home() {
         Signed in as <strong>{staff.name}</strong> ({staff.email}),{" "}
         <span className="capitalize">{staff.role}</span>
       </p>
+      <Passkeys
+        client={adminAuthClient}
+        description="Sign in to the Admin with your fingerprint, face or screen lock, with no code. Admin passkeys are separate from Storefront ones. Adding one needs a sign-in from the last 10 minutes."
+      />
       <div>
         <Button variant="outline" onClick={signOut}>
           Sign out
