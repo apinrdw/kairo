@@ -1,120 +1,136 @@
-import type { FormEvent } from "react"
-import { createFileRoute } from "@tanstack/react-router"
+import { useState } from "react"
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
+import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
-import { Input } from "@workspace/ui/components/input"
-import type { StaffAccount } from "@workspace/catalog/auth"
-import { Field } from "@/components/product-details-form"
-import { useCommand } from "@/lib/use-command"
-import { addStaff, listStaff, removeStaff } from "@/server/staff"
+import { Field, FormMessage } from "@workspace/ui/components/auth-form"
+import { isStaffRole } from "@workspace/auth/access"
+import { StaffMembers, StaffRoleOptions } from "@/components/staff-members"
+import { useAuthAction } from "@/components/use-auth-action"
+import { getStaffPage } from "@/server/staff-page"
 
 export const Route = createFileRoute("/staff")({
-  loader: () => listStaff(),
-  component: StaffScreen,
+  loader: () => getStaffPage(),
+  errorComponent: () => (
+    <main className="mx-auto max-w-2xl p-6">
+      <p>Only Owners can manage Staff.</p>
+    </main>
+  ),
+  component: Staff,
 })
 
-function StaffScreen() {
-  const members = Route.useLoaderData()
-  const { staff } = Route.useRouteContext()
-  const { error, run } = useCommand()
+/** Owners manage Staff members, invite Staff and revoke pending invitations. */
+function Staff() {
+  const { members, invitations, viewerId } = Route.useLoaderData()
+  const router = useRouter()
+  const [memberStale, setMemberStale] = useState(false)
+  const invite = useAuthAction()
+  const revoke = useAuthAction()
 
-  async function handleAdd(event: FormEvent<HTMLFormElement>) {
+  async function onInvite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const email = String(fields.get("email"))
-    const added = await run(() =>
-      addStaff({
-        data: {
-          email,
-          name: String(fields.get("name")).trim() || email,
-          password: String(fields.get("password")),
-        },
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const role = form.get("role")
+    if (!isStaffRole(role)) return
+    const result = await invite.run(() =>
+      adminAuthClient.staff.invitations.send({
+        email: String(form.get("email")),
+        role,
       })
     )
-    if (added) form.reset()
+    if (!result.error) {
+      formElement.reset()
+      await router.invalidate()
+    }
+  }
+
+  async function onRevoke(id: string) {
+    const result = await revoke.run(() =>
+      adminAuthClient.staff.invitations.revoke({ id })
+    )
+    if (!result.error) await router.invalidate()
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-6">
+      <nav className="text-sm">
+        <Link to="/" className="underline">
+          Kairo Admin
+        </Link>
+      </nav>
       <h1 className="text-2xl font-medium">Staff</h1>
 
-      <form onSubmit={handleAdd} className="flex flex-col gap-3">
-        <h2 className="font-medium">Add Staff</h2>
-        <Field label="Email">
-          <Input name="email" type="email" autoComplete="off" required />
-        </Field>
-        <Field label="Name" hint="Optional. Defaults to the email.">
-          <Input name="name" autoComplete="off" />
-        </Field>
-        <Field
-          label="One-time password"
-          hint="At least 8 characters. Share it with them; they must change it at first sign-in."
-        >
-          <Input
-            name="password"
-            type="text"
-            autoComplete="off"
-            minLength={8}
-            required
-          />
-        </Field>
-        <Button type="submit" className="self-start">
-          Add Staff
-        </Button>
-      </form>
+      <StaffMembers
+        members={members}
+        viewerId={viewerId}
+        onChanged={() => router.invalidate()}
+        onStaleSession={setMemberStale}
+      />
 
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+      <section className="flex flex-col gap-3">
+        <h2 className="font-medium">Send a Staff invitation</h2>
+        <p className="text-sm">
+          They get an email with a link that works for 7 days. Inviting and
+          revoking need a sign-in from the last 10 minutes.
+        </p>
+        <form className="flex flex-col gap-4" onSubmit={onInvite}>
+          <Field label="Email" name="email" type="email" autoComplete="off" />
+          <label className="flex flex-col gap-1 text-sm">
+            Role
+            <select
+              name="role"
+              defaultValue="support"
+              className="h-9 rounded-md border bg-transparent px-2"
+            >
+              <StaffRoleOptions />
+            </select>
+          </label>
+          {invite.error && <FormMessage>{invite.error}</FormMessage>}
+          <Button type="submit" disabled={invite.pending}>
+            Send Staff invitation
+          </Button>
+        </form>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-medium">Pending Staff invitations</h2>
+        {revoke.error && <FormMessage>{revoke.error}</FormMessage>}
+        {invitations.length === 0 ? (
+          <p className="text-sm">No pending Staff invitations.</p>
+        ) : (
+          <ul className="flex flex-col divide-y text-sm">
+            {invitations.map((invitation) => (
+              <li
+                key={invitation.id}
+                className="flex items-center justify-between gap-4 py-2"
+              >
+                <span>
+                  {invitation.email}{" "}
+                  <span className="text-muted-foreground capitalize">
+                    {invitation.role}, expires{" "}
+                    {invitation.expiresAt.toLocaleDateString()}
+                  </span>
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={revoke.pending}
+                  onClick={() => void onRevoke(invitation.id)}
+                >
+                  Revoke
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {(memberStale || (invite.code ?? revoke.code) === "STALE_SESSION") && (
+        <p className="text-sm">
+          <Link to="/sign-in" className="underline">
+            Sign in again
+          </Link>{" "}
+          to continue.
         </p>
       )}
-
-      <ul className="flex flex-col divide-y">
-        {members.map((member) => (
-          <StaffRow
-            key={member.id}
-            member={member}
-            isSelf={member.id === staff?.id}
-            onRemove={() => run(() => removeStaff({ data: { id: member.id } }))}
-          />
-        ))}
-      </ul>
     </main>
-  )
-}
-
-function StaffRow({
-  member,
-  isSelf,
-  onRemove,
-}: {
-  member: StaffAccount
-  isSelf: boolean
-  onRemove: () => Promise<boolean>
-}) {
-  return (
-    <li className="flex items-center gap-3 py-3">
-      <div className="flex flex-1 flex-col">
-        <span className="text-sm font-medium">
-          {member.name}
-          {isSelf && <span className="text-muted-foreground"> (you)</span>}
-        </span>
-        <span className="text-sm text-muted-foreground">{member.email}</span>
-      </div>
-      {member.mustChangePassword && (
-        <span className="text-xs text-muted-foreground">
-          Has a one-time password
-        </span>
-      )}
-      {!isSelf && (
-        <Button
-          variant="destructive"
-          aria-label={`Remove ${member.email}`}
-          onClick={onRemove}
-        >
-          Remove
-        </Button>
-      )}
-    </li>
   )
 }

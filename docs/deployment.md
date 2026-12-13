@@ -23,45 +23,47 @@ Both apps bind the same catalog resources, defined once in `packages/catalog/clo
 | `staging`     | `kairo-staging`            | `kairo-images-staging` | placeholder until #32              |
 | `development` | local, shared by both apps | local `kairo-images`   | ignored (originals from `/images`) |
 
-`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the catalog migrations to it before using the app (#32).
+`cf deploy` creates a named D1 database or R2 bucket the first time it's missing. A new database is empty, so apply the migrations to it before using the app: `npm run db:migrate:remote -- --env staging` (or `production`, once #32 sets its database id in `packages/catalog/cloudflare-bindings.ts`). It runs `cf d1 migrations apply` with your `cf auth login`. The first Owner is created with the Admin's setup wizard at `/setup` once the migrations are applied.
 
-`BETTER_AUTH_URL` is set per mode in `apps/backend/cloudflare.config.ts`. On staging, Better Auth also accepts the Preview hosts (`*-backend-staging.z168.workers.dev`, see `BETTER_AUTH_ALLOWED_HOSTS`), so you can sign in on a PR's Preview URL.
+`BETTER_AUTH_URL`, `EMAIL_FROM` and the Email Service `EMAIL` binding are set per mode in each app's `cloudflare.config.ts` (`packages/email/cloudflare-bindings.ts` for the email parts; the sender address is a placeholder until the sending domain is onboarded).
+
+### Signing in on staging Previews
+
+On staging, each app also sets `BETTER_AUTH_ALLOWED_HOSTS`: its staging Worker host and its Preview hosts (`*-backend-staging.z168.workers.dev`, `*-storefront-staging.z168.workers.dev`). Better Auth then takes its base URL from the request host when the host matches, so email + password sign-in, sign-up and TOTP work on a PR's Preview URL, and other hosts are refused. Production keeps one fixed URL. Two limits on Previews:
+
+- **Passkeys don't work.** The WebAuthn rpID is the staging Worker's host (`backend-staging.z168.workers.dev`), and a Preview host (`<branch>-backend-staging.…`) isn't a subdomain of it, so the browser refuses. Use password + TOTP on Previews, and test passkeys on the staging Worker.
+- **Google sends you back to the Preview's own host** (`https://<preview-host>/api/auth/callback/google`). Google allows no wildcard redirect URIs, so Google sign-in only works on a Preview whose callback URL you add to the OAuth client. Test it on the staging Worker otherwise.
+
+Invitation and verification links always point at the fixed `BETTER_AUTH_URL` (the staging Worker), not at the Preview.
 
 ## Secrets (Infisical)
 
 Secrets live in Infisical and each deploy uploads them with the Worker version ([ADR 0005](adr/0005-infisical-secrets-injected-at-deploy.md)). Don't set them in the Cloudflare dashboard, because a secret that isn't in Infisical doesn't reach the next deploy.
 
-| Infisical env | Folder     | Used by                                        | Secrets                                                           |
-| ------------- | ---------- | ---------------------------------------------- | ----------------------------------------------------------------- |
-| `dev`         | `/backend` | `vite dev` via `apps/backend/.dev.vars`        | `BETTER_AUTH_SECRET`                                              |
-| `staging`     | `/backend` | `backend-staging` and its Previews, staff seed | `BETTER_AUTH_SECRET`, `STAFF_SEED_EMAIL`¹, `STAFF_SEED_PASSWORD`¹ |
-| `prod`        | `/backend` | `backend`                                      | `BETTER_AUTH_SECRET`                                              |
+| Infisical folder | Used by                                                                         | Secrets                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/backend`       | the Admin: `backend`, `backend-staging` and its Previews, `vite dev`            | `BETTER_AUTH_SECRET`, `ADMIN_SETUP_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`          |
+| `/storefront`    | the Storefront: `storefront`, `storefront-staging` and its Previews, `vite dev` | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, as references to `/backend`¹ |
 
-¹ Only the seed command reads these. They aren't listed in `secrets.env`, so they never reach the Worker.
+Each folder exists in the `dev`, `staging` and `prod` envs, with different values per env. `dev` also holds `EMAIL_DEV_CONSOLE=1` in both folders, so local emails print to the console.
 
-`/storefront` exists in every env but is empty. The Storefront has no secrets yet.
+¹ Both apps must sign cookies with the same `BETTER_AUTH_SECRET` and use the same Google client, so `/storefront` holds Infisical references (`${staging.backend.BETTER_AUTH_SECRET}`) that Infisical expands. Change the value once, in `/backend`.
 
-**How a deploy gets them.** The Admin's deploy scripts run `scripts/infisical-run.sh <env> /backend --secrets-file secrets.env -- cf deploy … --secrets-file secrets.env`. `apps/backend/secrets.env` lists the Worker secrets as references (`BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET`). `infisical run` puts the values in the process env and cf expands them. The wrapper fails if any listed key is empty. In Workers Builds, it logs in as a machine identity per environment (`kairo-ci-staging` on `backend-staging` and its Previews, `kairo-ci-prod` on `backend`), from the build secrets `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. Locally, it uses your `infisical login` session. Both identities have the project's Viewer role for now, so each can read every env. Narrow them to their own env with a custom role if your Infisical plan allows one. The project id is in `.infisical.yaml`.
+The setup wizard asks for `ADMIN_SETUP_TOKEN`. Read it with `npx infisical secrets get ADMIN_SETUP_TOKEN --env=staging --path=/backend --plain`.
 
-**Local dev.** `npm run env:pull` writes `apps/backend/.dev.vars` (gitignored) from `dev`, and `vite dev` reads it. Without it the Admin throws `BETTER_AUTH_SECRET is not set`.
+**How a deploy gets them.** Each app's deploy scripts run `scripts/infisical-run.sh <env> /<app folder> --secrets-file secrets.env -- cf deploy … --secrets-file secrets.env`. `apps/*/secrets.env` lists the Worker secrets as references (`BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET`). `infisical run` puts the values in the process env and cf expands them. The wrapper fails if any listed key is empty, so a deploy fails until every secret in its `secrets.env` exists in that env. In Workers Builds, it logs in as a machine identity per environment (`kairo-ci-staging` on `backend-staging`, `storefront-staging` and their Previews; `kairo-ci-prod` on `backend` and `storefront`), from the build secrets `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. Locally, it uses your `infisical login` session. Both identities have the project's Viewer role for now, so each can read every env. Narrow them to their own env with a custom role if your Infisical plan allows one. The project id is in `.infisical.yaml`.
+
+**Local dev.** `npm run env:pull` writes both apps' `.dev.vars` (gitignored) from `dev`, and `vite dev` reads them. The secrets are declared as `secret` bindings in `development` mode only, because the Vite plugin v2 doesn't load `.dev.vars` values for undeclared bindings. Without Infisical access, copy each app's `.dev.vars.example` instead.
 
 **Changing or adding a secret.**
 
-1. Set it in Infisical in every env that needs it (`infisical secrets set NAME=… --env=staging --path=/backend`, or the dashboard).
-2. A new Worker secret also goes in the app's `secrets.env`.
+1. Set it in Infisical in every env that needs it (`npx infisical secrets set NAME=… --env=staging --path=/backend`, or the dashboard).
+2. A new Worker secret also goes in the app's `secrets.env`, its `src/worker-secrets.d.ts` and its `development` bindings in `cloudflare.config.ts`.
 3. Redeploy: retry the latest build in Workers Builds, or push. Run `npm run env:pull` again for local dev.
 
-To give the Storefront its first secret, copy the Admin's setup: a `secrets.env`, the `infisical-run.sh` prefix on its three deploy scripts, an `env:pull` script, and the identities' build secrets on `storefront` and `storefront-staging`.
+`STAFF_SEED_EMAIL` and `STAFF_SEED_PASSWORD` in `staging/backend` are left over from the removed seed command. Nothing reads them, so delete them.
 
-**Seeding the first Staff account.** On staging, the email and password come from Infisical:
-
-```bash
-infisical run --env=staging --path=/backend -- npm run seed:staff -- --env staging
-```
-
-`--env staging` writes to the D1 whose id `packages/catalog/cloudflare-bindings.ts` pins for staging. It goes through `cf d1 raw` with your `cf auth login`, so no Wrangler login is needed. `--env production` works once #32 sets the production database id.
-
-`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the local staff seed use it. The apps never read it.
+`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests and `npm run db:migrate:local` use it. It holds the database's one migration chain: catalog tables plus the Account and Staff tables of spec 0001. The apps never read it.
 
 ## Release flow
 
@@ -79,9 +81,9 @@ infisical run --env=staging --path=/backend -- npm run seed:staff -- --env stagi
 | `npm run deploy`         | Deploy the existing build to the production Worker                  |
 | `npm run deploy:staging` | Deploy the existing build to the staging Worker                     |
 | `npm run deploy:preview` | Deploy the existing build as a Preview of the staging Worker        |
-| `npm run env:pull`       | Admin only: write `.dev.vars` from Infisical `dev` for `vite dev`   |
+| `npm run env:pull`       | Write `.dev.vars` from Infisical `dev` for `vite dev`               |
 
-Every deploy script uses `--prebuilt`, so run the matching build first. The Admin's deploy scripts also need Infisical access (see Secrets). A deploy refuses a build that was made in a different mode. `cf build --mode staging` doesn't work for TanStack Start (cf says `vite build` doesn't accept `--mode`), which is why the scripts call `vite build --mode …` directly.
+Every deploy script uses `--prebuilt`, so run the matching build first. Every deploy script also needs Infisical access (see Secrets). A deploy refuses a build that was made in a different mode. `cf build --mode staging` doesn't work for TanStack Start (cf says `vite build` doesn't accept `--mode`), which is why the scripts call `vite build --mode …` directly.
 
 ## Manual deploy
 
@@ -89,7 +91,7 @@ Use this only in an emergency. Workers Builds is the normal path.
 
 ```bash
 npx cf auth login
-infisical login   # the Admin's deploys read their secrets from Infisical
+npx infisical login   # deploys read their secrets from Infisical
 npm run build:staging -w storefront && npm run deploy:staging -w storefront
 ```
 
@@ -105,9 +107,9 @@ The wizard logs you in to Infisical and cf, then:
 
 1. Writes the project id to `.infisical.yaml`.
 2. Creates the per-app folders.
-3. Generates a different `BETTER_AUTH_SECRET` for each env straight into Infisical.
-4. Stores the staging seed credentials.
-5. Walks you through the two machine identities, then sets their credentials as Workers Builds build secrets on `backend-staging` (with its Previews) and `backend`.
+3. Generates a different `BETTER_AUTH_SECRET` and `ADMIN_SETUP_TOKEN` for each env straight into Infisical, and points the Storefront's `BETTER_AUTH_SECRET` at the Admin's.
+4. Stores the Google OAuth client per env (or skips an env; its deploys then fail until you add one), and `EMAIL_DEV_CONSOLE=1` in `dev`.
+5. Walks you through the two machine identities, then sets their credentials as Workers Builds build secrets on `backend-staging` and `storefront-staging` (with their Previews), and on `backend` and `storefront`.
 
 You can re-run it: it keeps values that already exist.
 

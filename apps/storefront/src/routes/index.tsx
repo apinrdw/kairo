@@ -12,6 +12,11 @@ function Home() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <h1 className="text-2xl font-medium">Kairo Storefront</h1>
+      <nav className="flex gap-4 text-sm">
+        <Link to="/sign-in">Sign in</Link>
+        <Link to="/sign-up">Create Account</Link>
+        <Link to="/account">Account</Link>
+      </nav>
       <section
         aria-labelledby="categories-heading"
         className="flex flex-col gap-3"

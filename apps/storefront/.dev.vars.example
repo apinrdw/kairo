@@ -1,0 +1,11 @@
+# `npm run env:pull` writes .dev.vars from Infisical (dev). Without Infisical access,
+# copy this file to .dev.vars (git-ignored). Use the SAME BETTER_AUTH_SECRET in both apps.
+# Generate one with: openssl rand -base64 32
+BETTER_AUTH_SECRET=change-me-to-a-random-secret-of-32-chars-or-more
+# Print emails (e.g. verification links) to the console instead of sending them.
+EMAIL_DEV_CONSOLE=1
+# Google OAuth web client for "Sign in with Google" (Storefront only).
+# How to create one: docs/google-oauth.md. Without real values the rest of the
+# Storefront works; only the Google button fails.
+GOOGLE_CLIENT_ID=change-me.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=change-me

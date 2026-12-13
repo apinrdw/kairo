@@ -14,14 +14,12 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply kairo --local --persist-to ../../.wrangler/state",
-    "seed:staff": "tsx scripts/seed-staff.ts",
+    "db:migrate:remote": "node scripts/migrate-remote.ts",
     "lint": "eslint",
     "format": "prettier --write \"**/*.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.30",
-    "better-auth": "^1.7.30",
     "drizzle-orm": "1.0.0-rc.6"
   },
   "devDependencies": {
@@ -31,7 +29,6 @@
     "@types/node": "^22.20.8",
     "drizzle-kit": "1.0.0-rc.6",
     "eslint": "^10.17.0",
-    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.173.1"

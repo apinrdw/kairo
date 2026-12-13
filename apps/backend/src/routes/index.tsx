@@ -1,39 +1,57 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
+import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
-import { authClient } from "@/lib/auth-client"
+import { Passkeys } from "@workspace/ui/components/passkeys"
+import { getStaffMember } from "@/server/staff"
 
-export const Route = createFileRoute("/")({ component: Home })
+export const Route = createFileRoute("/")({
+  loader: () => getStaffMember(),
+  component: Home,
+})
 
 function Home() {
-  const { staff } = Route.useRouteContext()
+  const staff = Route.useLoaderData()
   const router = useRouter()
 
   async function signOut() {
-    await authClient.signOut()
+    await adminAuthClient.signOut()
     await router.navigate({ to: "/sign-in" })
   }
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
+    <main className="mx-auto flex min-h-svh max-w-2xl flex-col justify-center gap-4 p-6">
       <h1 className="text-2xl font-medium">Kairo Admin</h1>
-      <p className="text-sm text-muted-foreground">
-        Signed in as {staff?.email}
+      <p>
+        Signed in as <strong>{staff.name}</strong> ({staff.email}),{" "}
+        <span className="capitalize">{staff.role}</span>
       </p>
-      <Link to="/products" className="underline underline-offset-4">
-        Products
-      </Link>
-      <Link to="/categories" className="underline underline-offset-4">
-        Categories
-      </Link>
-      <Link to="/staff" className="underline underline-offset-4">
-        Staff
-      </Link>
-      <Link to="/change-password" className="underline underline-offset-4">
-        Change password
-      </Link>
-      <Button variant="outline" onClick={signOut}>
-        Sign out
-      </Button>
+      <nav className="flex gap-4 text-sm">
+        <Link to="/products" className="underline">
+          Products
+        </Link>
+        <Link to="/categories" className="underline">
+          Categories
+        </Link>
+        {staff.canManageStaff && (
+          <Link to="/staff" className="underline">
+            Staff
+          </Link>
+        )}
+        {staff.canReadAudit && (
+          <Link to="/audit" className="underline">
+            Audit log
+          </Link>
+        )}
+      </nav>
+      <Passkeys
+        client={adminAuthClient}
+        description="Sign in to the Admin with your fingerprint, face or screen lock, with no code. Admin passkeys are separate from Storefront ones. Adding one needs a sign-in from the last 10 minutes."
+      />
+      <div>
+        <Button variant="outline" onClick={signOut}>
+          Sign out
+        </Button>
+      </div>
     </main>
   )
 }

@@ -9,7 +9,7 @@ Infisical (project `kairo`, environments `dev`, `staging` and `prod`, one folder
 
 ## Consequences
 
-- **Don't set Admin secrets in the Cloudflare dashboard.** Change them in Infisical, then redeploy (retry the latest build). A secret set only on the Worker is not in Infisical, and the next deploy doesn't carry it.
+- **Don't set Worker secrets in the Cloudflare dashboard.** Change them in Infisical, then redeploy (retry the latest build). A secret set only on the Worker is not in Infisical, and the next deploy doesn't carry it.
 - **Rotation takes a redeploy**, and deploys depend on Infisical being up.
 - **A new secret is three edits**: add it to Infisical in every environment, list it in the app's `secrets.env`, and read it in the code. `scripts/infisical-run.sh` fails the deploy if a key in `secrets.env` has no value, so it can't ship empty.
 - `@infisical/cli` is a pinned devDependency (like `cf`, ADR 0002), so local and Workers Builds deploys use the same CLI.

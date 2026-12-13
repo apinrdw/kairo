@@ -254,11 +254,12 @@ build_secrets() {
   printf '  %s✓ set%s build secrets on %s\n' "$GREEN" "$RESET" "$worker"
 }
 
-# identity_stage ENV WORKER walks through one environment's machine identity.
+# identity_stage ENV "WORKER…" walks through one environment's machine identity,
+# shared by its Workers.
 identity_stage() {
-  local env="$1" worker="$2"
-  stage "Machine identity for $env → $worker"
-  say "Workers Builds logs in to Infisical as this identity to deploy $worker."
+  local env="$1" workers="$2" worker
+  stage "Machine identity for $env → $workers"
+  say "Workers Builds logs in to Infisical as this identity to deploy $workers."
   open_url "https://app.infisical.com"
   step "Organization → Access Control → Identities → Create Identity: name it kairo-ci-$env."
   step "On the identity, open Universal Auth and create a Client Secret."
@@ -267,7 +268,9 @@ identity_stage() {
   step "custom role; otherwise use Viewer (it can then read every environment)."
   ask IDENTITY_CLIENT_ID "Paste the Client ID:"
   ask_secret IDENTITY_CLIENT_SECRET "Paste the Client Secret:"
-  build_secrets "$worker" "$IDENTITY_CLIENT_ID" "$IDENTITY_CLIENT_SECRET"
+  for worker in $workers; do
+    build_secrets "$worker" "$IDENTITY_CLIENT_ID" "$IDENTITY_CLIENT_SECRET"
+  done
   unset IDENTITY_CLIENT_ID IDENTITY_CLIENT_SECRET
   pause
 }
@@ -315,39 +318,70 @@ for env in "${ENVS[@]}"; do
 done
 pause
 
-stage "BETTER_AUTH_SECRET per environment"
-say "A fresh random value per environment, generated here and sent straight to Infisical."
+stage "Auth secrets per environment"
+say "Fresh random values per environment, generated here and sent straight to Infisical."
+say "The Storefront folder references the Admin's BETTER_AUTH_SECRET, so both apps"
+say "always sign cookies with the same value."
 for env in "${ENVS[@]}"; do
   if has_secret "$env" /backend BETTER_AUTH_SECRET; then
-    note "$env already has one (kept)"
+    note "$env/backend BETTER_AUTH_SECRET exists (kept)"
   else
     put_secrets "$env" /backend "BETTER_AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
     printf '  %s✓ set%s BETTER_AUTH_SECRET in %s/backend\n' "$GREEN" "$RESET" "$env"
   fi
+  if has_secret "$env" /backend ADMIN_SETUP_TOKEN; then
+    note "$env/backend ADMIN_SETUP_TOKEN exists (kept)"
+  else
+    put_secrets "$env" /backend "ADMIN_SETUP_TOKEN=$(openssl rand -base64 32 | tr -d '\n')"
+    printf '  %s✓ set%s ADMIN_SETUP_TOKEN in %s/backend\n' "$GREEN" "$RESET" "$env"
+  fi
+  # shellcheck disable=SC2016 # a literal Infisical reference, expanded by Infisical
+  put_secrets "$env" /storefront "BETTER_AUTH_SECRET=\${$env.backend.BETTER_AUTH_SECRET}"
+  printf '  %s✓ set%s %s/storefront BETTER_AUTH_SECRET → %s/backend\n' "$GREEN" "$RESET" "$env" "$env"
+done
+note "The setup wizard asks for ADMIN_SETUP_TOKEN. Read it with:"
+note "  npx infisical secrets get ADMIN_SETUP_TOKEN --env=<env> --path=/backend --plain"
+pause
+
+stage "Google OAuth client per environment"
+say "Both apps use the same Google client (docs/google-oauth.md). Its values go in"
+say "<env>/backend; <env>/storefront references them."
+note "Skip an environment for now with an empty Client ID. Its deploys then fail"
+note "(scripts/infisical-run.sh refuses empty secrets) until you re-run this stage."
+for env in "${ENVS[@]}"; do
+  if has_secret "$env" /backend GOOGLE_CLIENT_ID && ! confirm "$env already has a Google client. Replace it?"; then
+    note "kept"
+  else
+    GOOGLE_CLIENT_ID="" GOOGLE_CLIENT_SECRET=""
+    ask GOOGLE_CLIENT_ID "$env Client ID (empty skips):" || true
+    if [[ -z "$GOOGLE_CLIENT_ID" ]]; then
+      SKIPPED+=("Google client for $env")
+      continue
+    fi
+    ask_secret GOOGLE_CLIENT_SECRET "$env Client secret:"
+    put_secrets "$env" /backend "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID" "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"
+    unset GOOGLE_CLIENT_SECRET
+    printf '  %s✓ set%s GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in %s/backend\n' "$GREEN" "$RESET" "$env"
+  fi
+  # shellcheck disable=SC2016
+  put_secrets "$env" /storefront \
+    "GOOGLE_CLIENT_ID=\${$env.backend.GOOGLE_CLIENT_ID}" \
+    "GOOGLE_CLIENT_SECRET=\${$env.backend.GOOGLE_CLIENT_SECRET}"
+done
+for folder in "${FOLDERS[@]}"; do
+  # Local dev only: print emails (verification links) to the console.
+  put_secrets dev "/$folder" "EMAIL_DEV_CONSOLE=1"
 done
 pause
 
-stage "First Staff account for staging"
-say "The seed command reads these from Infisical. They are not uploaded to the Worker."
-if has_secret staging /backend STAFF_SEED_PASSWORD && ! confirm "Staging already has seed credentials. Replace them?"; then
-  note "kept"
-else
-  ask STAFF_SEED_EMAIL "Staff email:"
-  ask_secret STAFF_SEED_PASSWORD "Staff password (at least 8 characters):"
-  put_secrets staging /backend "STAFF_SEED_EMAIL=$STAFF_SEED_EMAIL" "STAFF_SEED_PASSWORD=$STAFF_SEED_PASSWORD"
-  unset STAFF_SEED_PASSWORD
-  printf '  %s✓ set%s STAFF_SEED_EMAIL and STAFF_SEED_PASSWORD in staging/backend\n' "$GREEN" "$RESET"
-fi
-pause
-
-identity_stage staging backend-staging
-identity_stage prod backend
+identity_stage staging "backend-staging storefront-staging"
+identity_stage prod "backend storefront"
 
 finish
 say "Next:"
-step "npm run env:pull   (writes apps/backend/.dev.vars for vite dev)"
-step "infisical run --env=staging --path=/backend -- npm run seed:staff -- --env staging"
-step "Retry the latest backend-staging build so it deploys with the secret."
+step "npm run env:pull   (writes both apps' .dev.vars for vite dev)"
+step "Retry the latest builds of all four Workers so they deploy with the secrets."
+step "Open each Admin's /setup and create the first Owner with its ADMIN_SETUP_TOKEN."
 printf '\n'
 }
 

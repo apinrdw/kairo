@@ -1,0 +1,12 @@
+# `npm run env:pull` writes .dev.vars from Infisical (dev). Without Infisical access,
+# copy this file to .dev.vars (git-ignored). Use the SAME BETTER_AUTH_SECRET in both apps.
+# Generate one with: openssl rand -base64 32
+BETTER_AUTH_SECRET=change-me-to-a-random-secret-of-32-chars-or-more
+# Print emails (e.g. verification links) to the console instead of sending them.
+EMAIL_DEV_CONSOLE=1
+# The setup wizard asks for this before it creates the first Owner (Admin only).
+# Generate one with: openssl rand -base64 32
+ADMIN_SETUP_TOKEN=change-me-to-a-random-setup-token
+# Google OAuth client for "Sign in with Google" (same client as the Storefront; see docs/google-oauth.md).
+GOOGLE_CLIENT_ID=change-me.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=change-me

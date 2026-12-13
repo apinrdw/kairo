@@ -1,6 +1,7 @@
 // Not a deployed Worker. This config lets the catalog package apply its
-// migrations to the shared local D1, gives the tests their D1 binding and
-// gives `npm run seed:staff` the local D1 (remote seeds go through cf).
+// migrations to the shared local D1 and gives the catalog tests their D1
+// binding. It holds the database's one migration chain: the catalog tables and
+// the Account and Staff tables that @workspace/auth uses.
 // Keep the local D1 id and bucket name in sync with the `development` mode in
 // cloudflare-bindings.ts, which both apps' cloudflare.config.ts use.
 {

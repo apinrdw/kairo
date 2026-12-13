@@ -5,15 +5,16 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
-    "env:pull": "npm run env:pull -w backend",
+    "env:pull": "npm run env:pull -w backend -w storefront",
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "db:migrate:local": "turbo db:migrate:local",
-    "seed:staff": "npm run seed:staff -w packages/catalog --",
+    "db:migrate:remote": "npm run db:migrate:remote -w @workspace/catalog --",
     "fallow": "fallow",
-    "fallow:audit": "fallow audit"
+    "fallow:audit": "fallow audit",
+    "db:generate": "npm run db:generate -w @workspace/catalog --"
   },
   "devDependencies": {
     "fallow": "^3.57.0",

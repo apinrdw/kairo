@@ -14,9 +14,10 @@
     "cf-typegen": "cf workers types",
     "build:staging": "vite build --mode staging",
     "build:preview": "CLOUDFLARE_PREVIEW_BUILD=true vite build --mode staging",
-    "deploy": "cf deploy --prebuilt",
-    "deploy:staging": "cf deploy --prebuilt --mode staging",
-    "deploy:preview": "cf previews deploy --prebuilt --mode staging"
+    "deploy": "../../scripts/infisical-run.sh prod /storefront --secrets-file secrets.env -- cf deploy --prebuilt --secrets-file secrets.env",
+    "deploy:staging": "../../scripts/infisical-run.sh staging /storefront --secrets-file secrets.env -- cf deploy --prebuilt --mode staging --secrets-file secrets.env",
+    "deploy:preview": "../../scripts/infisical-run.sh staging /storefront --secrets-file secrets.env -- cf previews deploy --prebuilt --mode staging --secrets-file secrets.env",
+    "env:pull": "infisical export --env=dev --path=/storefront --format=dotenv --output-file=.dev.vars"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4",
@@ -24,6 +25,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-devtools": "^1.167.5",
     "@tanstack/react-start": "^1.170.1",
+    "@workspace/auth": "*",
     "@workspace/catalog": "*",
     "@workspace/ui": "*",
     "lucide-react": "^1.91.0",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^5.20261210.1",
+    "@infisical/cli": "0.45.21",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-config": "^0.5.0",
     "@tanstack/router-cli": "^1.168.1",
