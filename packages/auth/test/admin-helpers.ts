@@ -40,13 +40,13 @@ function client(origin: string, handler: Handler) {
   return { post, get }
 }
 
-export function adminApp() {
+export function adminApp(origin = ADMIN) {
   const outbox: Array<EmailMessage> = []
   const auth = createAdminAuth(
-    { ...env, BETTER_AUTH_URL: ADMIN, ADMIN_SETUP_TOKEN: SETUP_TOKEN },
+    { ...env, BETTER_AUTH_URL: origin, ADMIN_SETUP_TOKEN: SETUP_TOKEN },
     { sendEmail: async (message) => void outbox.push(message) }
   )
-  return { auth, outbox, ...client(ADMIN, auth.handler) }
+  return { auth, outbox, origin, ...client(origin, auth.handler) }
 }
 
 /** The cookie a response sets (by name suffix), as `name=value`; "" if none or cleared. */

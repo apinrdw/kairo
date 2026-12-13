@@ -84,4 +84,7 @@ export async function staffAccess(
 }
 
 export { hasOwner } from "./setup"
+export { hasPermission } from "./access"
+export { listAuditEvents } from "./audit"
+export type { AuditEvent, AuditPage, AuditPerson, Json } from "./audit"
 export type { Permission, StaffRole } from "./access"

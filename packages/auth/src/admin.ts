@@ -2,8 +2,9 @@ import { betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { verifyEmail } from "@workspace/email"
-import { totpManagementGuard } from "./factor-guard"
+import { factorManagementGuard } from "./factor-guard"
 import { invitationsPlugin } from "./invitations"
+import { adminPasskey } from "./passkey"
 import { setupPlugin } from "./setup"
 import { emailSender, sharedOptions } from "./shared"
 import { FRESH_AGE_SECONDS } from "./staff"
@@ -25,11 +26,13 @@ const HOUR = 60 * 60
 const SECOND_FACTOR_PATHS = new Set([
   "/two-factor/verify-totp",
   "/two-factor/verify-backup-code",
+  // A passkey verifies the person (userVerification "required"), so it counts alone.
+  "/passkey/verify-authentication",
 ])
 
 /**
- * The Admin's Better Auth instance: 12-hour absolute sessions, password + TOTP, the
- * setup wizard. Staff access itself is checked by `staffAccess` (./staff).
+ * The Admin's Better Auth instance: 12-hour absolute sessions, password + TOTP or a
+ * passkey alone, the setup wizard. Staff access itself is checked by `staffAccess` (./staff).
  */
 export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
   const shared = sharedOptions(env, "admin")
@@ -90,7 +93,8 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
         issuer: "Kairo Admin",
         backupCodeOptions: { amount: 10 },
       }),
-      totpManagementGuard(env.DB),
+      adminPasskey(env),
+      factorManagementGuard(env.DB),
       setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
       invitationsPlugin({
         db: env.DB,

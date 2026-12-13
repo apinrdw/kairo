@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers"
 import { createMiddleware, createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
-import { hasOwner, staffAccess } from "@workspace/auth/staff"
+import { hasOwner, hasPermission, staffAccess } from "@workspace/auth/staff"
 import type { Permission } from "@workspace/auth/staff"
 import { getAuth } from "./auth"
 
@@ -13,7 +13,7 @@ const headers = () => new Headers(getRequestHeaders())
  * so a missing session, a Storefront session, a missing second factor or an Account
  * without a Staff role never reaches the handler. The UI only hides controls.
  */
-const requireStaff = (permission?: Permission) =>
+export const requireStaff = (permission?: Permission) =>
   createMiddleware({ type: "function" }).server(async ({ next }) => {
     const access = await staffAccess(getAuth(), headers(), permission)
     if (!access.ok) throw new Error(`Admin access denied: ${access.reason}`)
@@ -32,8 +32,11 @@ const requireStaff = (permission?: Permission) =>
 
 const staffFn = createServerFn().middleware([requireStaff()])
 
-/** Who is signed in to the Admin, for the page header. */
-export const getStaffMember = staffFn.handler(({ context }) => context.staff)
+/** Who is signed in to the Admin, for the page header, and which pages to link. */
+export const getStaffMember = staffFn.handler(({ context }) => ({
+  ...context.staff,
+  canReadAudit: hasPermission(context.staff.role, { audit: ["read"] }),
+}))
 
 /**
  * What the root route needs to route a request: whether the setup wizard is open,
