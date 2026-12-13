@@ -12,16 +12,20 @@
   "exports": {
     "./storefront": "./src/storefront.ts",
     "./admin": "./src/admin.ts",
-    "./client/storefront": "./src/client/storefront.ts"
+    "./staff": "./src/staff.ts",
+    "./client/storefront": "./src/client/storefront.ts",
+    "./client/admin": "./src/client/admin.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/passkey": "^1.7.30",
     "@workspace/db": "*",
     "@workspace/email": "*",
-    "better-auth": "^1.7.30"
+    "better-auth": "^1.7.30",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@better-auth/utils": "^0.5.2",
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261210.1",
     "@tanstack/eslint-config": "^0.5.0",

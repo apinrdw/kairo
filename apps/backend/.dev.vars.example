@@ -3,3 +3,6 @@
 BETTER_AUTH_SECRET=change-me-to-a-random-secret-of-32-chars-or-more
 # Print emails (e.g. verification links) to the console instead of sending them.
 EMAIL_DEV_CONSOLE=1
+# The setup wizard asks for this before it creates the first Owner (Admin only).
+# Generate one with: openssl rand -base64 32
+ADMIN_SETUP_TOKEN=change-me-to-a-random-setup-token

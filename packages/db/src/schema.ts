@@ -171,6 +171,29 @@ export const rateLimit = sqliteTable("rate_limit", {
   lastRequest: integer("last_request").notNull(),
 })
 
+// Kairo tables
+
+/**
+ * Append-only log of Staff access changes (setup, invitations, role changes, removals,
+ * factor resets). `actorUserId` is null for the setup wizard. No foreign keys, so an
+ * event outlives the Accounts it names.
+ */
+export const staffAuditEvent = sqliteTable(
+  "staff_audit_event",
+  {
+    id: text("id").primaryKey(),
+    actorUserId: text("actor_user_id"),
+    action: text("action").notNull(),
+    subjectUserId: text("subject_user_id"),
+    subjectEmail: text("subject_email"),
+    details: text("details", { mode: "json" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [index("staffAuditEvent_createdAt_idx").on(table.createdAt)]
+)
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

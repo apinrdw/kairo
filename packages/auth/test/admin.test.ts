@@ -1,71 +1,35 @@
-import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
-import type { EmailMessage } from "@workspace/email"
-import { createAdminAuth } from "../src/admin"
-import { createStorefrontAuth } from "../src/storefront"
-
-const SHOP = "http://localhost:3000"
-const ADMIN = "http://localhost:3001"
-
-const json = (origin: string, body: unknown) => ({
-  method: "POST",
-  headers: { "content-type": "application/json", origin },
-  body: JSON.stringify(body),
-})
+import { adminApp, cookieFrom, linkIn, person, shopApp } from "./admin-helpers"
 
 describe("Admin auth endpoint", () => {
   it("is served", async () => {
-    const admin = createAdminAuth({ ...env, BETTER_AUTH_URL: ADMIN })
+    const admin = adminApp()
 
-    const response = await admin.handler(new Request(`${ADMIN}/api/auth/ok`))
+    const response = await admin.get("/ok")
 
     expect(response.status).toBe(200)
   })
 
   it("has no public sign-up", async () => {
-    const admin = createAdminAuth({ ...env, BETTER_AUTH_URL: ADMIN })
+    const admin = adminApp()
 
-    const response = await admin.handler(
-      new Request(
-        `${ADMIN}/api/auth/sign-up/email`,
-        json(ADMIN, {
-          name: "Eve",
-          email: "eve@example.com",
-          password: "correct horse battery staple",
-        })
-      )
-    )
+    const response = await admin.post("/sign-up/email", person("Eve"))
 
     expect(response.status).toBeGreaterThanOrEqual(400)
   })
 
   it("signs the same Account in with its own cookie name and an Admin-tagged session", async () => {
-    const outbox: Array<EmailMessage> = []
-    const shop = createStorefrontAuth(
-      { ...env, BETTER_AUTH_URL: SHOP },
-      { sendEmail: async (message) => void outbox.push(message) }
-    )
-    const admin = createAdminAuth({ ...env, BETTER_AUTH_URL: ADMIN })
-    const account = {
-      name: "Sky Staff",
-      email: "sky@example.com",
-      password: "correct horse battery staple",
-    }
-    await shop.handler(
-      new Request(`${SHOP}/api/auth/sign-up/email`, json(SHOP, account))
-    )
-    const link = /https?:\/\/\S+/.exec(outbox[0].text)?.[0] ?? ""
-    await shop.handler(new Request(link))
+    const shop = shopApp()
+    const admin = adminApp()
+    const account = person("Sky Staff")
+    await shop.post("/sign-up/email", account)
+    await shop.get(linkIn(shop.outbox[0]))
 
-    const signIn = await admin.handler(
-      new Request(`${ADMIN}/api/auth/sign-in/email`, json(ADMIN, account))
-    )
-    const cookie = signIn.headers.get("set-cookie")?.split(";")[0] ?? ""
+    const signIn = await admin.post("/sign-in/email", account)
+    const cookie = cookieFrom(signIn)
     expect(cookie).toMatch(/^kairo-admin\.session_token=/)
 
-    const session = await admin.handler(
-      new Request(`${ADMIN}/api/auth/get-session`, { headers: { cookie } })
-    )
+    const session = await admin.get("/get-session", cookie)
     expect(await session.json()).toMatchObject({ session: { app: "admin" } })
   })
 })

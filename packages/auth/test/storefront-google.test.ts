@@ -31,7 +31,11 @@ function fakeGoogle() {
       if (!profile) throw new Error("fakeGoogle: no profile set")
       const idToken = [
         { alg: "RS256", typ: "JWT" },
-        { iss: "https://accounts.google.com", aud: "test-client-id", ...profile },
+        {
+          iss: "https://accounts.google.com",
+          aud: "test-client-id",
+          ...profile,
+        },
       ]
         .map((part) => btoa(JSON.stringify(part)).replace(/=+$/, ""))
         .concat("signature")
@@ -195,7 +199,11 @@ describe("Linking Google from the account page", () => {
   async function linkGoogle(ctx: ReturnType<typeof setup>, cookie: string) {
     const start = await ctx.post(
       "/link-social",
-      { provider: "google", callbackURL: "/account", errorCallbackURL: "/account" },
+      {
+        provider: "google",
+        callbackURL: "/account",
+        errorCallbackURL: "/account",
+      },
       { cookie }
     )
     return googleRedirectRoundTrip(ctx, start, cookie)

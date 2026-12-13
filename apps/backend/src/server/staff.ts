@@ -1,0 +1,75 @@
+import { env } from "cloudflare:workers"
+import { createMiddleware, createServerFn } from "@tanstack/react-start"
+import { getRequestHeaders } from "@tanstack/react-start/server"
+import { hasOwner, staffAccess } from "@workspace/auth/staff"
+import type { Permission } from "@workspace/auth/staff"
+import { getAuth } from "./auth"
+
+const headers = () => new Headers(getRequestHeaders())
+
+/**
+ * The Staff check as server-function middleware. Every Admin server function that
+ * reads or changes data is built from `staffFn` (or adds `requireStaff(permission)`),
+ * so a missing session, a Storefront session, a missing second factor or an Account
+ * without a Staff role never reaches the handler. The UI only hides controls.
+ */
+const requireStaff = (permission?: Permission) =>
+  createMiddleware({ type: "function" }).server(async ({ next }) => {
+    const access = await staffAccess(getAuth(), headers(), permission)
+    if (!access.ok) throw new Error(`Admin access denied: ${access.reason}`)
+    return next({
+      context: {
+        staff: {
+          id: access.user.id,
+          name: access.user.name,
+          email: access.user.email,
+          role: access.role,
+        },
+        session: access.session,
+      },
+    })
+  })
+
+const staffFn = createServerFn().middleware([requireStaff()])
+
+/** Who is signed in to the Admin, for the page header. */
+export const getStaffMember = staffFn.handler(({ context }) => context.staff)
+
+/**
+ * What the root route needs to route a request: whether the setup wizard is open,
+ * and the Staff check's verdict. Returns no Account data.
+ */
+export const getAdminGate = createServerFn({ method: "GET" }).handler(
+  async () => {
+    if (!(await hasOwner(env.DB))) {
+      return { setupOpen: true, access: "signed-out" } as const
+    }
+    const access = await staffAccess(getAuth(), headers())
+    return {
+      setupOpen: false,
+      access: access.ok ? "ok" : access.reason,
+    } as const
+  }
+)
+
+/** Ends the Admin session (used when an Account without a Staff role signs in). */
+export const signOutOfAdmin = createServerFn({ method: "POST" }).handler(
+  async () => {
+    await getAuth().api.signOut({ headers: headers() })
+  }
+)
+
+/**
+ * Where the signed-in person stands in the setup wizard. Only answers while no Owner
+ * exists (the /setup route 404s otherwise), and returns only booleans.
+ */
+export const getSetupStage = createServerFn({ method: "GET" }).handler(
+  async () => {
+    if (await hasOwner(env.DB)) throw new Error("Setup is complete")
+    const found = await getAuth().api.getSession({ headers: headers() })
+    if (!found || found.session.app !== "admin") return "account" as const
+    return found.user.twoFactorEnabled
+      ? ("complete" as const)
+      : ("enroll" as const)
+  }
+)

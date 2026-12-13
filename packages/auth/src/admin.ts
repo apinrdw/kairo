@@ -1,25 +1,97 @@
 import { betterAuth } from "better-auth"
+import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
-import { sharedOptions } from "./shared"
-import type { AuthEnv } from "./shared"
+import { verifyEmail } from "@workspace/email"
+import { setupPlugin } from "./setup"
+import { emailSender, sharedOptions } from "./shared"
+import type { AuthDeps, AuthEnv } from "./shared"
+
+export interface AdminAuthEnv extends AuthEnv {
+  /** Worker secret the setup wizard asks for before it creates the first Owner. */
+  ADMIN_SETUP_TOKEN: string
+}
+
+const HOUR = 60 * 60
 
 /**
- * The Admin's Better Auth instance. Slice 1 only mounts it: the Staff gate, 12-hour
- * sessions, TOTP and passkeys come in later tickets (#15–#17).
+ * Session-creating endpoints that prove a second factor. A session created anywhere else
+ * (password sign-in without TOTP enrolled, email verification, OAuth callback...) is
+ * `mfaPending`, and the Staff check rejects it. Default-deny: new sign-in paths are
+ * pending until listed here.
  */
-export function createAdminAuth(env: AuthEnv) {
+const SECOND_FACTOR_PATHS = new Set([
+  "/two-factor/verify-totp",
+  "/two-factor/verify-backup-code",
+])
+
+/**
+ * The Admin's Better Auth instance: 12-hour absolute sessions, password + TOTP, the
+ * setup wizard. Staff access itself is checked by `staffAccess` (./staff).
+ */
+export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
   const shared = sharedOptions(env, "admin")
+  const sendEmail = emailSender(env, deps)
   return betterAuth({
     ...shared,
     // Own cookie names: browsers share cookies across ports on localhost (ADR 0002).
     advanced: { ...shared.advanced, cookiePrefix: "kairo-admin" },
+    session: {
+      ...shared.session,
+      additionalFields: {
+        ...shared.session.additionalFields,
+        // true until a second factor is verified for this session (see SECOND_FACTOR_PATHS).
+        mfaPending: {
+          type: "boolean",
+          required: false,
+          defaultValue: true,
+          input: false,
+        },
+      },
+      expiresIn: 12 * HOUR,
+      // Absolute lifetime: using the Admin never extends a session.
+      disableSessionRefresh: true,
+      // Sensitive actions need a session younger than 10 minutes (from session.createdAt).
+      freshAge: 10 * 60,
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session, ctx) => {
+            const tagged =
+              await shared.databaseHooks.session.create.before(session)
+            return {
+              data: {
+                ...tagged.data,
+                mfaPending: !SECOND_FACTOR_PATHS.has(ctx?.path ?? ""),
+              },
+            }
+          },
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       // Staff join through the setup wizard or Staff invitations, never public sign-up.
       disableSignUp: true,
       requireEmailVerification: true,
     },
-    // Must stay last: lets auth.api calls in server functions set cookies.
-    plugins: [tanstackStartCookies()],
+    emailVerification: {
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendEmail(verifyEmail({ to: user.email, url }))
+      },
+    },
+    plugins: [
+      twoFactor({
+        issuer: "Kairo Admin",
+        backupCodeOptions: { amount: 10 },
+      }),
+      setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
+      // Must stay last: lets auth.api calls in server functions set cookies.
+      tanstackStartCookies(),
+    ],
   })
 }
+
+export type AdminAuth = ReturnType<typeof createAdminAuth>
