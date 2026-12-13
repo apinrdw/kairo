@@ -56,7 +56,8 @@ shift
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 if [[ -z "${INFISICAL_PROJECT_ID:-}" ]]; then
-  INFISICAL_PROJECT_ID=$(sed -n 's/^workspaceId:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}.*$/\1/p' "$repo_root/.infisical.yaml" 2>/dev/null || true)
+  # `infisical init` writes `secrets-management: { project-id: … }`.
+  INFISICAL_PROJECT_ID=$(sed -n 's/^[[:space:]]*project-id:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}.*$/\1/p' "$repo_root/.infisical.yaml" 2>/dev/null || true)
 fi
 if [[ -z "$INFISICAL_PROJECT_ID" ]]; then
   echo "No Infisical project id: set INFISICAL_PROJECT_ID or run scripts/setup-infisical.sh." >&2

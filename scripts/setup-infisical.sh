@@ -289,7 +289,7 @@ fi
 pause
 
 stage "Create the kairo project"
-if [[ -f .infisical.yaml ]] && grep -q '^workspaceId:' .infisical.yaml; then
+if [[ -f .infisical.yaml ]] && grep -q 'project-id:' .infisical.yaml; then
   say "The project id is already in .infisical.yaml."
 else
   open_url "https://app.infisical.com"
@@ -297,7 +297,7 @@ else
   step "Keep its default environments: Development (dev), Staging, Production (prod)."
   step "Open Project Settings and copy the Project ID."
   ask PROJECT_ID "Paste the Project ID:"
-  printf '# Infisical project for this repo (not a secret). See ADR 0005.\nworkspaceId: "%s"\ndefaultEnvironment: dev\n' "$PROJECT_ID" >.infisical.yaml
+  infisical init --project-id="$PROJECT_ID" >/dev/null
   printf '  %s✓ wrote%s .infisical.yaml\n' "$GREEN" "$RESET"
 fi
 pause
