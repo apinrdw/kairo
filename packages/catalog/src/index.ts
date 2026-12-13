@@ -1,10 +1,12 @@
 import { categoryCommands } from "./categories"
 import { connect } from "./db"
+import { listingCommands } from "./listings"
 import { productCommands } from "./products"
 import { storefrontQueries } from "./storefront"
 import { variantCommands } from "./variants"
 
 export type { Category } from "./categories"
+export type { CategoryPage, CategorySort, ListingEntry } from "./listings"
 export type { Product, ProductDetail } from "./products"
 export type { ProductStatus } from "./schema"
 export type { PageVariant, ProductPage } from "./storefront"
@@ -22,6 +24,7 @@ export function createCatalog(d1: D1Database) {
     ...productCommands(db),
     ...variantCommands(db),
     ...storefrontQueries(db),
+    ...listingCommands(db),
   }
 }
 

@@ -11,16 +11,22 @@ import {
   updateProduct,
   updateVariant,
 } from "@/server/products"
+import { listCategories, listProductCategories } from "@/server/categories"
 import { useCommand } from "@/lib/use-command"
 import type { RunCommand } from "@/lib/use-command"
 import { Field, ProductDetailsForm } from "@/components/product-details-form"
 import { StatusBadge } from "@/components/status-badge"
+import { ProductCategoriesForm } from "@/components/product-categories-form"
 
 export const Route = createFileRoute("/products/$id")({
   loader: async ({ params }) => {
-    const product = await getProduct({ data: { id: params.id } })
+    const [product, categories, assigned] = await Promise.all([
+      getProduct({ data: { id: params.id } }),
+      listCategories(),
+      listProductCategories({ data: { productId: params.id } }),
+    ])
     if (!product.ok) throw notFound()
-    return product.value
+    return { ...product.value, categories, assigned }
   },
   component: ProductScreen,
 })
@@ -98,6 +104,19 @@ function ProductScreen() {
           <PricingForm variant={variant} run={run} />
         </section>
       )}
+
+      <section aria-labelledby="categories" className="flex flex-col gap-3">
+        <h2 id="categories" className="text-lg font-medium">
+          Categories
+        </h2>
+        <ProductCategoriesForm
+          key={product.assigned.map((category) => category.id).join()}
+          productId={product.id}
+          categories={product.categories}
+          assigned={product.assigned}
+          run={run}
+        />
+      </section>
     </main>
   )
 }

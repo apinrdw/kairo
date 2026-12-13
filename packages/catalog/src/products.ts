@@ -20,7 +20,6 @@ import type { Result } from "./result"
 import type { ProductStatus } from "./schema"
 import type { Variant } from "./variants"
 
-
 export type Product = {
   id: string
   slug: string
@@ -244,7 +243,7 @@ const slugTaken = (slug: string) =>
     message: `A Product with the slug "${slug}" already exists.`,
   })
 
-const productNotFound = (id: string) =>
+export const productNotFound = (id: string) =>
   fail({
     code: "product-not-found",
     id,

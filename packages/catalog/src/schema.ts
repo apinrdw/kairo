@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core"
@@ -61,5 +62,22 @@ export const variants = sqliteTable(
       "variants_fulfilment",
       sql`${table.fulfilment} in ('physical', 'digital')`
     ),
+  ]
+)
+
+/** Product <-> Category, many-to-many. */
+export const productCategories = sqliteTable(
+  "product_categories",
+  {
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    categoryId: text()
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.productId, table.categoryId] }),
+    index("product_categories_category_id").on(table.categoryId),
   ]
 )

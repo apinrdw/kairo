@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { listCategories } from "@/server/categories"
 
 export const Route = createFileRoute("/")({
@@ -24,11 +24,14 @@ function Home() {
         ) : (
           <ul className="flex flex-wrap gap-2">
             {categories.map((category) => (
-              <li
-                key={category.id}
-                className="rounded-lg border px-3 py-1.5 text-sm"
-              >
-                {category.name}
+              <li key={category.id}>
+                <Link
+                  to="/categories/$slug"
+                  params={{ slug: category.slug }}
+                  className="block rounded-lg border px-3 py-1.5 text-sm hover:bg-muted"
+                >
+                  {category.name}
+                </Link>
               </li>
             ))}
           </ul>
