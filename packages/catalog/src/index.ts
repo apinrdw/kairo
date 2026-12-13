@@ -1,7 +1,15 @@
 import { categoryCommands } from "./categories"
 import { connect } from "./db"
+import { productCommands } from "./products"
 
 export type { Category } from "./categories"
+export type {
+  Fulfilment,
+  Product,
+  ProductDetail,
+  ProductStatus,
+  Variant,
+} from "./products"
 export type { DomainError, Result } from "./result"
 
 /**
@@ -12,6 +20,7 @@ export function createCatalog(d1: D1Database) {
   const db = connect(d1)
   return {
     ...categoryCommands(db),
+    ...productCommands(db),
   }
 }
 
