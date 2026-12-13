@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuditRouteImport } from './routes/audit'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -18,6 +19,11 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuditRoute = AuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NoAccessRoute = NoAccessRouteImport.update({
@@ -43,6 +49,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/audit': typeof AuditRoute
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/audit': typeof AuditRoute
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/audit': typeof AuditRoute
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
@@ -65,14 +74,23 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
+  fullPaths:
+    '/' | '/audit' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
-  id: '__root__' | '/' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
+  to: '/' | '/audit' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/audit'
+    | '/no-access'
+    | '/setup'
+    | '/sign-in'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuditRoute: typeof AuditRoute
   NoAccessRoute: typeof NoAccessRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
@@ -86,6 +104,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/audit': {
+      id: '/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AuditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/no-access': {
@@ -121,6 +146,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuditRoute: AuditRoute,
   NoAccessRoute: NoAccessRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
