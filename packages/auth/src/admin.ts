@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { verifyEmail } from "@workspace/email"
+import { adminPasskeys } from "./passkey"
 import { setupPlugin } from "./setup"
 import { socialSecondFactor } from "./social-second-factor"
 import { emailSender, sharedOptions } from "./shared"
@@ -26,11 +27,13 @@ const HOUR = 60 * 60
 const SECOND_FACTOR_PATHS = new Set([
   "/two-factor/verify-totp",
   "/two-factor/verify-backup-code",
+  // A passkey verifies the person (userVerification "required"), so it counts alone.
+  "/passkey/verify-authentication",
 ])
 
 /**
- * The Admin's Better Auth instance: 12-hour absolute sessions, password + TOTP, the
- * setup wizard. Staff access itself is checked by `staffAccess` (./staff).
+ * The Admin's Better Auth instance: 12-hour absolute sessions, password + TOTP or a
+ * passkey alone, the setup wizard. Staff access itself is checked by `staffAccess` (./staff).
  */
 export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
   const shared = sharedOptions(env, "admin")
@@ -110,6 +113,7 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
       }),
       // After twoFactor(): Google sign-ins get the same TOTP challenge as passwords.
       socialSecondFactor(),
+      ...adminPasskeys(env),
       setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
       // Must stay last: lets auth.api calls in server functions set cookies.
       tanstackStartCookies(),

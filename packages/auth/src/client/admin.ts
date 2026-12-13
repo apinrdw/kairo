@@ -1,3 +1,4 @@
+import { passkeyClient } from "@better-auth/passkey/client"
 import { createAuthClient } from "better-auth/react"
 import {
   inferAdditionalFields,
@@ -18,6 +19,7 @@ export const adminAuthClient = createAuthClient({
   plugins: [
     inferAdditionalFields<AdminAuth>(),
     twoFactorClient(),
+    passkeyClient(),
     setupClient(),
   ],
 })

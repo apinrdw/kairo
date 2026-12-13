@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
 import { GoogleButton, googleErrorMessage } from "@/components/google-button"
-import { isCancelled } from "@/components/passkeys"
+import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (
@@ -27,21 +27,9 @@ function SignIn() {
   )
   const [pending, setPending] = useState(false)
 
-  async function signInWithPasskey(autoFill: boolean) {
-    const result = await storefrontAuthClient.signIn.passkey({ autoFill })
-    if (!result.error) {
-      await navigate({ to: "/account" })
-    } else if (!isCancelled(result.error)) {
-      setError(result.error.message ?? "Passkey sign-in failed.")
-    }
-  }
-
-  // Browser autofill: offers saved passkeys in the email field's suggestions.
-  useEffect(() => {
-    void autofillAvailable().then((available) => {
-      if (available) void signInWithPasskey(true)
-    })
-  }, [])
+  const passkey = usePasskeySignIn(storefrontAuthClient, () =>
+    navigate({ to: "/account" })
+  )
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,21 +88,15 @@ function SignIn() {
         disabled={pending}
         onClick={() => {
           setError(null)
-          void signInWithPasskey(false)
+          void passkey.signIn(false)
         }}
       >
         Sign in with a passkey
       </Button>
+      {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
       <p className="text-sm">
         New to Kairo? <Link to="/sign-up">Create an account</Link>
       </p>
     </AuthPage>
   )
-}
-
-/** Whether this browser can offer passkeys in form autofill (conditional UI). */
-async function autofillAvailable() {
-  if (!("PublicKeyCredential" in window)) return false
-  if (!("isConditionalMediationAvailable" in PublicKeyCredential)) return false
-  return PublicKeyCredential.isConditionalMediationAvailable()
 }

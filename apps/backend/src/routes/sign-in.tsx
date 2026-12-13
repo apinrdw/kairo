@@ -7,6 +7,7 @@ import {
   Field,
   FormMessage,
 } from "@workspace/ui/components/auth-form"
+import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
 import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/sign-in")({
 
 /**
  * Admin sign-in: email + password or Google, then the TOTP code from an
- * authenticator app.
+ * authenticator app; or a passkey alone.
  */
 function SignIn() {
   const router = useRouter()
@@ -37,6 +38,7 @@ function SignIn() {
   const googleError = googleErrorMessage(search.error)
   // The root route decides where a session goes: home, no Admin access, or back here.
   const enter = () => router.navigate({ to: "/" })
+  const passkey = usePasskeySignIn(adminAuthClient, enter)
 
   async function onPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,7 +65,12 @@ function SignIn() {
   return (
     <AuthPage title="Sign in to Kairo Admin">
       <form className="flex flex-col gap-4" onSubmit={onPassword}>
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username webauthn"
+        />
         <Field
           label="Password"
           name="password"
@@ -78,6 +85,14 @@ function SignIn() {
         </Button>
         <GoogleButton />
       </form>
+      {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() => void passkey.signIn(false)}
+      >
+        Sign in with a passkey
+      </Button>
     </AuthPage>
   )
 }
