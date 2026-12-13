@@ -14,6 +14,12 @@ export type DomainError =
   | { code: "invalid-product-slug"; message: string }
   | { code: "product-slug-taken"; slug: string; message: string }
   | { code: "product-not-found"; id: string; message: string }
+  | { code: "variant-not-found"; id: string; message: string }
+  | { code: "invalid-price"; message: string }
+  | { code: "compare-at-price-not-higher"; message: string }
+  | { code: "stock-required"; message: string }
+  | { code: "stock-not-allowed"; message: string }
+  | { code: "invalid-stock"; message: string }
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 

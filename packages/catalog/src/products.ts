@@ -1,13 +1,14 @@
 import { and, asc, desc, eq, ne, notExists, sql } from "drizzle-orm"
 import { fail, ok } from "./result"
-import { products, variants } from "./schema"
 import { alias } from "drizzle-orm/sqlite-core"
+import { products, variants } from "./schema"
 import { slugify } from "./slug"
+import { findVariants } from "./variants"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
+import type { Variant } from "./variants"
 
 export type ProductStatus = (typeof products.$inferSelect)["status"]
-export type Fulfilment = (typeof variants.$inferSelect)["fulfilment"]
 
 export type Product = {
   id: string
@@ -18,15 +19,6 @@ export type Product = {
   createdAt: Date
   updatedAt: Date
   publishedAt: Date | null
-}
-
-export type Variant = {
-  id: string
-  price: number | null
-  compareAtPrice: number | null
-  fulfilment: Fulfilment
-  stock: number | null
-  available: boolean
 }
 
 /** A Product with its Variants, as Staff edit it in the Admin. */
@@ -45,24 +37,7 @@ const productColumns = {
   publishedAt: products.publishedAt,
 }
 
-const variantColumns = {
-  id: variants.id,
-  price: variants.price,
-  compareAtPrice: variants.compareAtPrice,
-  fulfilment: variants.fulfilment,
-  stock: variants.stock,
-  available: variants.available,
-}
-
 export function productCommands(db: CatalogDb) {
-  async function findVariants(productId: string): Promise<Variant[]> {
-    return db
-      .select(variantColumns)
-      .from(variants)
-      .where(eq(variants.productId, productId))
-      .orderBy(asc(variants.createdAt), asc(variants.id))
-  }
-
   async function findProduct(id: string): Promise<Product | undefined> {
     const [product] = await db
       .select(productColumns)
@@ -115,7 +90,7 @@ export function productCommands(db: CatalogDb) {
       ])
       if (inserted.length === 0) return slugTaken(product.slug)
 
-      return ok({ ...product, variants: await findVariants(product.id) })
+      return ok({ ...product, variants: await findVariants(db, product.id) })
     },
 
     /** Staff: change a Product's name, slug and description. */
@@ -147,7 +122,7 @@ export function productCommands(db: CatalogDb) {
     async getProduct(input: { id: string }): Promise<Result<ProductDetail>> {
       const product = await findProduct(input.id)
       if (!product) return productNotFound(input.id)
-      return ok({ ...product, variants: await findVariants(product.id) })
+      return ok({ ...product, variants: await findVariants(db, product.id) })
     },
 
     /** Admin: every Product, most recently changed first, optionally by status. */

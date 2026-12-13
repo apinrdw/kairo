@@ -1,15 +1,11 @@
 import { categoryCommands } from "./categories"
 import { connect } from "./db"
 import { productCommands } from "./products"
+import { variantCommands } from "./variants"
 
 export type { Category } from "./categories"
-export type {
-  Fulfilment,
-  Product,
-  ProductDetail,
-  ProductStatus,
-  Variant,
-} from "./products"
+export type { Product, ProductDetail, ProductStatus } from "./products"
+export type { Fulfilment, Variant, VariantPricing } from "./variants"
 export type { DomainError, Result } from "./result"
 
 /**
@@ -21,6 +17,7 @@ export function createCatalog(d1: D1Database) {
   return {
     ...categoryCommands(db),
     ...productCommands(db),
+    ...variantCommands(db),
   }
 }
 

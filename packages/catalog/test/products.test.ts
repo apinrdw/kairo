@@ -142,6 +142,150 @@ describe("The Admin Product list", () => {
   })
 })
 
+describe("Setting a Variant's price, fulfilment and Stock", () => {
+  it("stores the price as whole rupiah, never x100", async () => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      id: variant.id,
+      price: 150_000,
+      compareAtPrice: 200_000,
+      fulfilment: "physical",
+      stock: 12,
+    })
+
+    expect(updated).toEqual({
+      ok: true,
+      value: {
+        id: variant.id,
+        price: 150_000,
+        compareAtPrice: 200_000,
+        fulfilment: "physical",
+        stock: 12,
+        available: true,
+      },
+    })
+  })
+
+  it.each([150_000, 100_000])(
+    "refuses a Compare-at price of %i that isn't higher than the price",
+    async (compareAtPrice) => {
+      const variant = await defaultVariant()
+
+      const updated = await catalog().updateVariant({
+        ...physical(variant.id),
+        compareAtPrice,
+      })
+
+      expect(updated).toMatchObject({
+        ok: false,
+        error: { code: "compare-at-price-not-higher" },
+      })
+    }
+  )
+
+  it("accepts no Compare-at price", async () => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      compareAtPrice: null,
+    })
+
+    expect(updated).toMatchObject({ ok: true, value: { compareAtPrice: null } })
+  })
+
+  it.each([-1, 1.5, Number.NaN])("refuses a price of %d", async (price) => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      price,
+    })
+
+    expect(updated).toMatchObject({ ok: false, error: { code: "invalid-price" } })
+  })
+
+  it("requires Stock for a Physical Variant", async () => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      stock: null,
+    })
+
+    expect(updated).toMatchObject({
+      ok: false,
+      error: { code: "stock-required" },
+    })
+  })
+
+  it.each([-1, 2.5])("refuses Stock of %d", async (stock) => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      stock,
+    })
+
+    expect(updated).toMatchObject({ ok: false, error: { code: "invalid-stock" } })
+  })
+
+  it("forbids Stock on a Digital Variant", async () => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      fulfilment: "digital",
+      stock: 5,
+    })
+
+    expect(updated).toMatchObject({
+      ok: false,
+      error: { code: "stock-not-allowed" },
+    })
+  })
+
+  it("a Digital Variant has no Stock", async () => {
+    const variant = await defaultVariant()
+
+    const updated = await catalog().updateVariant({
+      ...physical(variant.id),
+      fulfilment: "digital",
+      stock: null,
+    })
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: { fulfilment: "digital", stock: null },
+    })
+  })
+
+  it("returns not-found for a Variant that doesn't exist", async () => {
+    const updated = await catalog().updateVariant(physical("missing"))
+
+    expect(updated).toMatchObject({
+      ok: false,
+      error: { code: "variant-not-found", id: "missing" },
+    })
+  })
+})
+
+const physical = (id: string) => ({
+  id,
+  price: 150_000,
+  compareAtPrice: null,
+  fulfilment: "physical" as const,
+  stock: 3,
+})
+
+async function defaultVariant() {
+  const product = await createOrFail({ name: "Linen Shirt" })
+  const [variant] = product.variants
+  if (!variant) throw new Error("A new Product has no Variant")
+  return variant
+}
+
 async function createOrFail(input: {
   name: string
   slug?: string
