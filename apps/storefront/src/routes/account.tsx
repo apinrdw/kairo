@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage } from "@/components/auth-form"
+import { Passkeys } from "@/components/passkeys"
 import { getSession } from "@/server/session"
 
 export const Route = createFileRoute("/account")({
@@ -27,6 +28,7 @@ function Account() {
       <p>
         Signed in as <strong>{user.name}</strong> ({user.email})
       </p>
+      <Passkeys />
       <Button variant="outline" onClick={signOut}>
         Sign out
       </Button>

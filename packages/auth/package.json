@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.30",
+    "@better-auth/passkey": "^1.7.30",
     "@workspace/db": "*",
     "@workspace/email": "*",
     "better-auth": "^1.7.30"

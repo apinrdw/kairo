@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, Field, FormMessage } from "@/components/auth-form"
+import { isCancelled } from "@/components/passkeys"
 
 export const Route = createFileRoute("/sign-in")({ component: SignIn })
 
@@ -10,6 +11,22 @@ function SignIn() {
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+
+  async function signInWithPasskey(autoFill: boolean) {
+    const result = await storefrontAuthClient.signIn.passkey({ autoFill })
+    if (!result.error) {
+      await navigate({ to: "/account" })
+    } else if (!isCancelled(result.error)) {
+      setError(result.error.message ?? "Passkey sign-in failed.")
+    }
+  }
+
+  // Browser autofill: offers saved passkeys in the email field's suggestions.
+  useEffect(() => {
+    void autofillAvailable().then((available) => {
+      if (available) void signInWithPasskey(true)
+    })
+  }, [])
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,7 +53,12 @@ function SignIn() {
   return (
     <AuthPage title="Sign in">
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username webauthn"
+        />
         <Field
           label="Password"
           name="password"
@@ -48,9 +70,26 @@ function SignIn() {
           Sign in
         </Button>
       </form>
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() => {
+          setError(null)
+          void signInWithPasskey(false)
+        }}
+      >
+        Sign in with a passkey
+      </Button>
       <p className="text-sm">
         New to Kairo? <Link to="/sign-up">Create an account</Link>
       </p>
     </AuthPage>
   )
+}
+
+/** Whether this browser can offer passkeys in form autofill (conditional UI). */
+async function autofillAvailable() {
+  if (!("PublicKeyCredential" in window)) return false
+  if (!("isConditionalMediationAvailable" in PublicKeyCredential)) return false
+  return PublicKeyCredential.isConditionalMediationAvailable()
 }
