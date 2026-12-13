@@ -24,12 +24,13 @@ export type StaffDenial =
   | "forbidden"
   | "stale-session"
 
-type SignedIn = {
+/** The parts of a loaded session the Staff check reads. */
+export type SignedIn = {
   session: { app?: unknown; mfaPending?: unknown; createdAt: Date | string }
   user: { id: string; role?: unknown }
 }
 
-type Verdict<TSession extends SignedIn> =
+export type StaffVerdict<TSession extends SignedIn> =
   | {
       ok: true
       role: StaffRole
@@ -38,7 +39,7 @@ type Verdict<TSession extends SignedIn> =
     }
   | { ok: false; reason: StaffDenial }
 
-export type StaffAccess = Verdict<Session>
+export type StaffAccess = StaffVerdict<Session>
 
 export interface StaffCheckOptions {
   /** Also require a session younger than 10 minutes (invite, change role, remove...). */
@@ -53,7 +54,7 @@ export function staffVerdict<TSession extends SignedIn>(
   found: TSession | null | undefined,
   permission?: Permission,
   options: StaffCheckOptions = {}
-): Verdict<TSession> {
+): StaffVerdict<TSession> {
   // Both apps sign cookies with the same secret, so a Storefront token replayed under
   // the Admin cookie name verifies; the session's app tag is what rejects it.
   if (!found || found.session.app !== "admin") {
