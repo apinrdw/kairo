@@ -34,7 +34,8 @@ npm run build
 Run `shadcn add` from the repo root and point it at either app:
 
 ```bash
-npx shadcn@latest add button -c apps/storefront
+npx shadcn@latest add button -c apps/storefront  # Storefront
+npx shadcn@latest add button -c apps/backend     # or Admin
 ```
 
 This places the components in `packages/ui/src/components`, where both apps can use them.

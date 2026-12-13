@@ -21,16 +21,28 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: appCss,
       },
+      {
+        rel: "manifest",
+        href: "/manifest.json",
+      },
+      {
+        rel: "icon",
+        href: "/favicon.ico",
+      },
     ],
   }),
-  notFoundComponent: () => (
+  notFoundComponent: NotFound,
+  shellComponent: RootDocument,
+})
+
+function NotFound() {
+  return (
     <main className="container mx-auto p-4 pt-16">
       <h1>404</h1>
       <p>The requested page could not be found.</p>
     </main>
-  ),
-  shellComponent: RootDocument,
-})
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
