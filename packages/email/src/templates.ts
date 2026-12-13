@@ -38,3 +38,21 @@ export function resetPasswordEmail({
     html: `<p>Someone asked to reset the password for your Kairo account.</p><p><a href="${escapeHtml(url)}">Choose a new password</a> (the link works for an hour)</p><p>If it wasn't you, ignore this email. Your password stays the same.</p>`,
   }
 }
+
+export function staffInvitationEmail({
+  to,
+  url,
+  role,
+}: {
+  to: string
+  url: string
+  /** owner | manager | support */
+  role: string
+}): EmailMessage {
+  return {
+    to,
+    subject: "You're invited to Kairo Admin",
+    text: `You've been invited to join Kairo Admin as ${role}. Open this link within 7 days to accept:\n\n${url}\n\nIf you weren't expecting this, ignore this email.`,
+    html: `<p>You've been invited to join Kairo Admin as <strong>${escapeHtml(role)}</strong>.</p><p><a href="${escapeHtml(url)}">Accept the invitation</a> (the link works for 7 days)</p><p>If you weren't expecting this, ignore this email.</p>`,
+  }
+}

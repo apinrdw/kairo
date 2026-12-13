@@ -109,6 +109,31 @@ describe("The Staff check", () => {
   })
 })
 
+describe("The Staff check for sensitive actions", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("needs a session younger than 10 minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const start = new Date("2027-01-01T00:00:00Z").getTime()
+    vi.setSystemTime(start)
+    const admin = adminApp()
+    const { cookie } = await setUpOwner(admin)
+    const check = () =>
+      staffAccess(admin.auth, new Headers({ cookie }), undefined, {
+        fresh: true,
+      })
+
+    vi.setSystemTime(start + 9 * 60 * 1000)
+    expect(await check()).toMatchObject({ ok: true })
+
+    vi.setSystemTime(start + 10 * 60 * 1000 + 1000)
+    expect(await check()).toEqual({ ok: false, reason: "stale-session" })
+    expect(await access(admin, cookie)).toMatchObject({ ok: true })
+  })
+})
+
 describe("Admin sign-in", () => {
   it("asks for the TOTP code after the password and sets no session until then", async () => {
     const admin = adminApp()

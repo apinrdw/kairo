@@ -194,6 +194,31 @@ export const staffAuditEvent = sqliteTable(
   (table) => [index("staffAuditEvent_createdAt_idx").on(table.createdAt)]
 )
 
+/**
+ * An Owner's offer of a Staff role to an email address (GLOSSARY: Staff invitation).
+ * Only a SHA-256 hash of the emailed token is stored. Pending = not accepted, not
+ * revoked, not expired. No foreign keys, like the audit log.
+ */
+export const staffInvitation = sqliteTable(
+  "staff_invitation",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    role: text("role").notNull(),
+    invitedBy: text("invited_by").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    acceptedAt: integer("accepted_at", { mode: "timestamp_ms" }),
+    acceptedBy: text("accepted_by"),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    revokedBy: text("revoked_by"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [index("staffInvitation_email_idx").on(table.email)]
+)
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

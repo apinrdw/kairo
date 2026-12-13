@@ -15,6 +15,13 @@
       "when": 1797128411037,
       "tag": "0001_staff_audit_event",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797129261943,
+      "tag": "0002_staff_invitation",
+      "breakpoints": true
     }
   ]
 }

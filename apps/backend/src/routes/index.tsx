@@ -25,11 +25,18 @@ function Home() {
         Signed in as <strong>{staff.name}</strong> ({staff.email}),{" "}
         <span className="capitalize">{staff.role}</span>
       </p>
-      {staff.canReadAudit && (
-        <nav className="text-sm">
-          <Link to="/audit" className="underline">
-            Audit log
-          </Link>
+      {(staff.canReadAudit || staff.canManageStaff) && (
+        <nav className="flex gap-4 text-sm">
+          {staff.canManageStaff && (
+            <Link to="/staff" className="underline">
+              Staff
+            </Link>
+          )}
+          {staff.canReadAudit && (
+            <Link to="/audit" className="underline">
+              Audit log
+            </Link>
+          )}
         </nav>
       )}
       <Passkeys

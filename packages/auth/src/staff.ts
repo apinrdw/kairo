@@ -2,40 +2,59 @@ import { hasPermission, isStaffRole } from "./access"
 import type { Permission, StaffRole } from "./access"
 import type { AdminAuth } from "./admin"
 
+/** Sensitive Staff actions need a session younger than this (spec 0001, "Fresh session"). */
+export const FRESH_AGE_SECONDS = 10 * 60
+
 /** A signed-in Admin session and its Account, as Better Auth returns them. */
 export type Session = NonNullable<
   Awaited<ReturnType<AdminAuth["api"]["getSession"]>>
 >
 
-export type StaffAccess =
+/**
+ * signed-out: no Admin session (none, expired, or one the Storefront created).
+ * second-factor-required: signed in, but no second factor verified for this session.
+ * no-access: the Account holds no Staff role.
+ * forbidden: the Staff role lacks the permission.
+ * stale-session: a sensitive action, and the session is older than 10 minutes.
+ */
+export type StaffDenial =
+  | "signed-out"
+  | "second-factor-required"
+  | "no-access"
+  | "forbidden"
+  | "stale-session"
+
+/** The parts of a loaded session the Staff check reads. */
+export type SignedIn = {
+  session: { app?: unknown; mfaPending?: unknown; createdAt: Date | string }
+  user: { id: string; role?: unknown }
+}
+
+export type StaffVerdict<TSession extends SignedIn> =
   | {
       ok: true
       role: StaffRole
-      user: Session["user"]
-      session: Session["session"]
+      user: TSession["user"]
+      session: TSession["session"]
     }
-  | {
-      ok: false
-      /**
-       * signed-out: no Admin session (none, expired, or one the Storefront created).
-       * second-factor-required: signed in, but no TOTP code verified for this session.
-       * no-access: the Account holds no Staff role.
-       * forbidden: the Staff role lacks the permission.
-       */
-      reason:
-        "signed-out" | "second-factor-required" | "no-access" | "forbidden"
-    }
+  | { ok: false; reason: StaffDenial }
+
+export type StaffAccess = StaffVerdict<Session>
+
+export interface StaffCheckOptions {
+  /** Also require a session younger than 10 minutes (invite, change role, remove...). */
+  fresh?: boolean
+}
 
 /**
- * The one Staff check every Admin request goes through (spec 0001, "Enforcement").
- * Pass the request headers; `permission` is checked against the Staff role.
+ * The Staff rules applied to a session Better Auth already loaded. `staffAccess` uses
+ * it for requests; Admin auth endpoints use it on `ctx.context.session`.
  */
-export async function staffAccess(
-  auth: AdminAuth,
-  headers: Headers,
-  permission?: Permission
-): Promise<StaffAccess> {
-  const found = await auth.api.getSession({ headers })
+export function staffVerdict<TSession extends SignedIn>(
+  found: TSession | null | undefined,
+  permission?: Permission,
+  options: StaffCheckOptions = {}
+): StaffVerdict<TSession> {
   // Both apps sign cookies with the same secret, so a Storefront token replayed under
   // the Admin cookie name verifies; the session's app tag is what rejects it.
   if (!found || found.session.app !== "admin") {
@@ -49,11 +68,31 @@ export async function staffAccess(
   if (permission && !hasPermission(user.role, permission)) {
     return { ok: false, reason: "forbidden" }
   }
+  const age = Date.now() - new Date(session.createdAt).getTime()
+  if (options.fresh && !(age < FRESH_AGE_SECONDS * 1000)) {
+    return { ok: false, reason: "stale-session" }
+  }
   return { ok: true, role: user.role, user, session }
+}
+
+/**
+ * The one Staff check every Admin request goes through (spec 0001, "Enforcement").
+ * Pass the request headers; `permission` is checked against the Staff role.
+ */
+export async function staffAccess(
+  auth: AdminAuth,
+  headers: Headers,
+  permission?: Permission,
+  options?: StaffCheckOptions
+): Promise<StaffAccess> {
+  const found = await auth.api.getSession({ headers })
+  return staffVerdict(found, permission, options)
 }
 
 export { hasOwner } from "./setup"
 export { hasPermission } from "./access"
 export { listAuditEvents } from "./audit"
+export { listPendingInvitations } from "./pending-invitations"
+export type { PendingInvitation } from "./pending-invitations"
 export type { AuditEvent, AuditPage, AuditPerson, Json } from "./audit"
 export type { Permission, StaffRole } from "./access"

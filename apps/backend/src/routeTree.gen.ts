@@ -14,6 +14,8 @@ import { Route as AuditRouteImport } from './routes/audit'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as StaffRouteImport } from './routes/staff'
+import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +43,16 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
+  id: '/invitations/$token',
+  path: '/invitations/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -53,6 +65,8 @@ export interface FileRoutesByFullPath {
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/staff': typeof StaffRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +75,8 @@ export interface FileRoutesByTo {
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/staff': typeof StaffRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -70,14 +86,31 @@ export interface FileRoutesById {
   '/no-access': typeof NoAccessRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/staff': typeof StaffRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/audit' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
+    | '/'
+    | '/audit'
+    | '/no-access'
+    | '/setup'
+    | '/sign-in'
+    | '/staff'
+    | '/invitations/$token'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/audit' | '/no-access' | '/setup' | '/sign-in' | '/api/auth/$'
+  to:
+    | '/'
+    | '/audit'
+    | '/no-access'
+    | '/setup'
+    | '/sign-in'
+    | '/staff'
+    | '/invitations/$token'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
@@ -85,6 +118,8 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/setup'
     | '/sign-in'
+    | '/staff'
+    | '/invitations/$token'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -94,6 +129,8 @@ export interface RootRouteChildren {
   NoAccessRoute: typeof NoAccessRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
+  StaffRoute: typeof StaffRoute
+  InvitationsTokenRoute: typeof InvitationsTokenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -134,6 +171,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitations/$token': {
+      id: '/invitations/$token'
+      path: '/invitations/$token'
+      fullPath: '/invitations/$token'
+      preLoaderRoute: typeof InvitationsTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -150,6 +201,8 @@ const rootRouteChildren: RootRouteChildren = {
   NoAccessRoute: NoAccessRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
+  StaffRoute: StaffRoute,
+  InvitationsTokenRoute: InvitationsTokenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

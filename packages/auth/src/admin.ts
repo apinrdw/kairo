@@ -2,10 +2,13 @@ import { betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { verifyEmail } from "@workspace/email"
-import { adminPasskeys } from "./passkey"
+import { factorManagementGuard } from "./factor-guard"
+import { invitationsPlugin } from "./invitations"
+import { adminPasskey } from "./passkey"
 import { setupPlugin } from "./setup"
 import { socialSecondFactor } from "./social-second-factor"
 import { emailSender, sharedOptions } from "./shared"
+import { FRESH_AGE_SECONDS } from "./staff"
 import type { AuthDeps, AuthEnv } from "./shared"
 
 export interface AdminAuthEnv extends AuthEnv {
@@ -58,7 +61,7 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
       // Absolute lifetime: using the Admin never extends a session.
       disableSessionRefresh: true,
       // Sensitive actions need a session younger than 10 minutes (from session.createdAt).
-      freshAge: 10 * 60,
+      freshAge: FRESH_AGE_SECONDS,
     },
     databaseHooks: {
       session: {
@@ -110,11 +113,20 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
       twoFactor({
         issuer: "Kairo Admin",
         backupCodeOptions: { amount: 10 },
+        // An Account without a password (Google only) enrolls without one. Accounts
+        // with a password still confirm it; factorManagementGuard limits who may.
+        allowPasswordless: true,
       }),
       // After twoFactor(): Google sign-ins get the same TOTP challenge as passwords.
       socialSecondFactor(),
-      ...adminPasskeys(env),
+      adminPasskey(env),
+      factorManagementGuard(env.DB),
       setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
+      invitationsPlugin({
+        db: env.DB,
+        appUrl: env.BETTER_AUTH_URL,
+        sendEmail,
+      }),
       // Must stay last: lets auth.api calls in server functions set cookies.
       tanstackStartCookies(),
     ],

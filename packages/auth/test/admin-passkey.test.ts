@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { staffAccess } from "../src/staff"
 import {
@@ -130,7 +131,7 @@ describe("Admin passkeys", () => {
     })
   })
 
-  it("won't enroll a passkey from a session that skipped the second factor", async () => {
+  it("lets a session without a second factor enroll the Account's first passkey", async () => {
     const admin = adminApp()
     // Email verification signs the Account in, but proves no second factor.
     const account = person()
@@ -142,8 +143,19 @@ describe("Admin passkeys", () => {
 
     const { verify } = await registerPasskey(admin, pending)
 
+    expect(verify.status).toBe(200)
+  })
+
+  it("won't enroll a passkey from a session that skipped the second factor once the Account has one", async () => {
+    const admin = adminApp()
+    const { cookie } = await setUpOwner(admin)
+    // The Owner (TOTP enrolled) in a session that skipped the second factor.
+    await env.DB.prepare("UPDATE session SET mfa_pending = 1").run()
+
+    const { verify } = await registerPasskey(admin, cookie)
+
     expect(verify.status).toBe(403)
-    const list = await admin.get("/passkey/list-user-passkeys", pending)
+    const list = await admin.get("/passkey/list-user-passkeys", cookie)
     expect(list.status).toBe(403)
   })
 

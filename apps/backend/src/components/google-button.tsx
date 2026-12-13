@@ -4,18 +4,24 @@ import { Button } from "@workspace/ui/components/button"
 
 /**
  * Starts "Sign in with Google" for a Staff member whose Account uses Google.
- * Google redirects back to /sign-in?step=totp (Accounts with TOTP), to / (no TOTP
- * yet: the session only works to enroll it), or to /sign-in?error=… on failure.
+ * Google redirects back to /sign-in?step=totp (Accounts with TOTP), to `callbackURL`
+ * (no TOTP yet: the session only works to enroll it), or to `errorCallbackURL?error=…`.
  */
-export function GoogleButton() {
+export function GoogleButton({
+  callbackURL = "/",
+  errorCallbackURL = "/sign-in",
+}: {
+  callbackURL?: string
+  errorCallbackURL?: string
+}) {
   const [pending, setPending] = useState(false)
 
   async function onClick() {
     setPending(true)
     const result = await adminAuthClient.signIn.social({
       provider: "google",
-      callbackURL: "/",
-      errorCallbackURL: "/sign-in",
+      callbackURL,
+      errorCallbackURL,
     })
     if (result.error) setPending(false)
   }
