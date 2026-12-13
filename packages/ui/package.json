@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
-    "@tanstack/eslint-config": "latest",
+    "@tanstack/eslint-config": "^0.5.0",
     "@turbo/gen": "^2.11.13",
     "@types/node": "^22",
     "@types/react": "^19",
