@@ -10,7 +10,8 @@
     "preview": "vite preview --port 3000",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types --include-runtime=false"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4",
@@ -18,6 +19,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-devtools": "^1.167.5",
     "@tanstack/react-start": "^1.170.1",
+    "@workspace/catalog": "*",
     "@workspace/ui": "*",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
@@ -25,6 +27,8 @@
     "tailwindcss": "^4"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-config": "^0.5.0",
     "@tanstack/router-cli": "^1.168.1",
@@ -34,6 +38,7 @@
     "@vitejs/plugin-react": "^6",
     "eslint": "^10",
     "typescript": "^6.0.2",
-    "vite": "^8"
+    "vite": "^8",
+    "wrangler": "^4.173.1"
   }
 }

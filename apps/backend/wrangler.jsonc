@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "kairo-admin",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  // Same database as apps/storefront and packages/catalog. The placeholder id
+  // is only used for local dev; set the real id before the first deploy.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kairo",
+      "database_id": "00000000-0000-4000-8000-00000000d1d1",
+      "migrations_dir": "../../packages/catalog/migrations",
+      "migrations_pattern": "../../packages/catalog/migrations/*/migration.sql",
+    },
+  ],
+}
