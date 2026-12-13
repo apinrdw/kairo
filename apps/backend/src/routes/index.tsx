@@ -19,6 +19,9 @@ function Home() {
       <p className="text-sm text-muted-foreground">
         Signed in as {staff?.email}
       </p>
+      <Link to="/products" className="underline underline-offset-4">
+        Products
+      </Link>
       <Link to="/categories" className="underline underline-offset-4">
         Categories
       </Link>

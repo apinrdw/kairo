@@ -1,15 +1,17 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import type { Category, Result } from "@workspace/catalog"
+import type { Category } from "@workspace/catalog"
 import {
   createCategory,
   deleteCategory,
   listCategories,
   renameCategory,
 } from "@/server/categories"
+import { useCommand } from "@/lib/use-command"
+import type { RunCommand } from "@/lib/use-command"
 
 export const Route = createFileRoute("/categories")({
   loader: () => listCategories(),
@@ -109,21 +111,4 @@ function NameForm({
       <Button type="submit">{submitLabel}</Button>
     </form>
   )
-}
-
-type RunCommand = (command: () => Promise<Result<unknown>>) => Promise<boolean>
-
-/** Runs a catalog command, shows its domain error, and reloads the list. */
-function useCommand() {
-  const router = useRouter()
-  const [error, setError] = useState<string | null>(null)
-
-  const run: RunCommand = async (command) => {
-    const result = await command()
-    setError(result.ok ? null : result.error.message)
-    await router.invalidate()
-    return result.ok
-  }
-
-  return { error, run }
 }
