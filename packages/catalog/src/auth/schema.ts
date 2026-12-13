@@ -24,6 +24,11 @@ export const user = sqliteTable("user", {
   banned: integer("banned", { mode: "boolean" }).default(false),
   banReason: text("ban_reason"),
   banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
+  // Kairo's own field (user.additionalFields in ./index.ts): set when another
+  // Staff member adds this account with a one-time password.
+  mustChangePassword: integer("must_change_password", { mode: "boolean" })
+    .default(false)
+    .notNull(),
 })
 
 export const session = sqliteTable(

@@ -13,6 +13,10 @@ export type DomainError =
   | { code: "unauthenticated"; message: string }
   | { code: "staff-email-taken"; email: string; message: string }
   | { code: "invalid-staff-password"; message: string }
+  | { code: "password-change-required"; message: string }
+  | { code: "wrong-current-password"; message: string }
+  | { code: "cannot-remove-self"; message: string }
+  | { code: "staff-not-found"; id: string; message: string }
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 

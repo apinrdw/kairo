@@ -1,7 +1,12 @@
 import { betterAuth } from "better-auth"
 import type { BetterAuthPlugin } from "better-auth"
-import { isAPIError } from "better-auth/api"
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api"
 import { admin } from "better-auth/plugins"
+import { adminAc } from "better-auth/plugins/admin/access"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { drizzle } from "drizzle-orm/d1"
 import { createCatalog } from "../index"
@@ -9,6 +14,10 @@ import type { Catalog } from "../index"
 import { fail, ok } from "../result"
 import type { Result } from "../result"
 import * as schema from "./schema"
+import { createStaffAccount, staffAccounts } from "./staff-accounts"
+import type { NewStaff, StaffAccounts } from "./staff-accounts"
+
+export type { NewStaff, StaffAccount, StaffAccounts } from "./staff-accounts"
 
 export interface StaffAuthOptions {
   /** `BETTER_AUTH_SECRET`: signs session cookies. At least 32 characters. */
@@ -18,6 +27,25 @@ export interface StaffAuthOptions {
   /** Extra Better Auth plugins, e.g. `tanstackStartCookies()` (keep it last). */
   plugins?: Array<BetterAuthPlugin>
 }
+
+/**
+ * authenticateStaff holds back Staff with a one-time password from Admin
+ * server functions; this does the same for the admin plugin's own HTTP
+ * endpoints (/api/auth/admin/*), which bypass the Admin's middleware.
+ */
+const holdBackOneTimePasswordSessions = createAuthMiddleware(async (ctx) => {
+  if (!ctx.path.startsWith("/admin/")) return
+  const session = await getSessionFromCtx(ctx)
+  if (
+    (session?.user as { mustChangePassword?: boolean } | undefined)
+      ?.mustChangePassword
+  ) {
+    throw new APIError("FORBIDDEN", {
+      code: "PASSWORD_CHANGE_REQUIRED",
+      message: "Change your one-time password to continue.",
+    })
+  }
+})
 
 /**
  * Better Auth for the Admin: Staff sign in with email and password, data in
@@ -33,12 +61,29 @@ export function createStaffAuth(d1: D1Database, options: StaffAuthOptions) {
       schema,
     }),
     emailAndPassword: { enabled: true, disableSignUp: true },
-    plugins: [admin(), ...(options.plugins ?? [])],
+    user: {
+      additionalFields: {
+        // Never accepted from a request body; only staffAccounts sets it.
+        mustChangePassword: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: false,
+        },
+      },
+    },
+    hooks: { before: holdBackOneTimePasswordSessions },
+    plugins: [
+      // One role: every Staff member may manage every other Staff member.
+      admin({
+        roles: { staff: adminAc },
+        defaultRole: "staff",
+        adminRoles: ["staff"],
+      }),
+      ...(options.plugins ?? []),
+    ],
   })
 }
-
-/** Better Auth's default minimum, which its own password endpoints enforce. */
-const MIN_PASSWORD_LENGTH = 8
 
 export type StaffAuth = ReturnType<typeof createStaffAuth>
 
@@ -54,44 +99,39 @@ export interface Staff {
  */
 export async function seedStaff(
   auth: StaffAuth,
-  input: { name: string; email: string; password: string }
+  input: NewStaff
 ): Promise<Result<Staff>> {
-  if (input.password.length < MIN_PASSWORD_LENGTH) {
-    return fail({
-      code: "invalid-staff-password",
-      message: `A Staff password needs at least ${MIN_PASSWORD_LENGTH} characters.`,
-    })
-  }
-  try {
-    // No request headers: the admin plugin skips its permission check for
-    // server-side calls, which is what a seed needs.
-    const { user } = await auth.api.createUser({ body: input })
-    return ok({ id: user.id, name: user.name, email: user.email })
-  } catch (error) {
-    if (
-      isAPIError(error) &&
-      error.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-    ) {
-      return fail({
-        code: "staff-email-taken",
-        email: input.email,
-        message: `A Staff account for ${input.email} already exists.`,
-      })
-    }
-    throw error
-  }
+  // No request headers: the admin plugin skips its permission check for
+  // server-side calls, which is what a seed needs.
+  const created = await createStaffAccount(auth, input, {
+    mustChangePassword: false,
+  })
+  if (!created.ok) return created
+  const { id, name, email } = created.value
+  return ok({ id, name, email })
+}
+
+export interface StaffAccess {
+  staff: Staff & { mustChangePassword: boolean }
+  catalog: Catalog
+  staffAccounts: StaffAccounts
 }
 
 /**
  * The Admin's gate. Resolves the signed-in Staff member from the request
  * headers (the session cookie) and only then hands out the catalog commands.
  * Every Admin server function gets its catalog from here, via middleware.
+ *
+ * A Staff member who still has a one-time password is refused with
+ * `password-change-required`, except for calls made `forPasswordChange`
+ * (the change-password screen and what it needs).
  */
 export async function authenticateStaff(
   auth: StaffAuth,
   d1: D1Database,
-  headers: Headers
-): Promise<Result<{ staff: Staff; catalog: Catalog }>> {
+  headers: Headers,
+  options: { forPasswordChange?: boolean } = {}
+): Promise<Result<StaffAccess>> {
   const session = await auth.api.getSession({ headers })
   if (!session) {
     return fail({
@@ -99,6 +139,16 @@ export async function authenticateStaff(
       message: "Sign in as Staff to continue.",
     })
   }
-  const { id, name, email } = session.user
-  return ok({ staff: { id, name, email }, catalog: createCatalog(d1) })
+  const { id, name, email, mustChangePassword } = session.user
+  if (mustChangePassword && !options.forPasswordChange) {
+    return fail({
+      code: "password-change-required",
+      message: "Change your one-time password to continue.",
+    })
+  }
+  return ok({
+    staff: { id, name, email, mustChangePassword: Boolean(mustChangePassword) },
+    catalog: createCatalog(d1),
+    staffAccounts: staffAccounts(auth, headers),
+  })
 }
