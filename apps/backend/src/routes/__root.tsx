@@ -4,6 +4,11 @@ import { getAdminGate } from "@/server/staff"
 
 /** Pages a signed-out visitor may open once setup is done. */
 const PUBLIC_PATHS = new Set(["/sign-in", "/no-access", "/setup"])
+/** Staff invitation links (/invitations/<token>): the invitee has no Staff access yet. */
+const PUBLIC_PREFIXES = ["/invitations/"]
+
+const isPublic = (path: string) =>
+  PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p))
 
 export const Route = createRootRoute({
   ...rootRouteOptions({ title: "Kairo Admin" }),
@@ -15,7 +20,7 @@ export const Route = createRootRoute({
       if (path !== "/setup") throw redirect({ to: "/setup" })
       return { gate }
     }
-    if (PUBLIC_PATHS.has(path)) return { gate }
+    if (isPublic(path)) return { gate }
     if (gate.access === "no-access") throw redirect({ to: "/no-access" })
     if (gate.access !== "ok") throw redirect({ to: "/sign-in" })
     return { gate }

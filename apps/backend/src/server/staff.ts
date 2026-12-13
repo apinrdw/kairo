@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { createMiddleware, createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
 import { hasOwner, hasPermission, staffAccess } from "@workspace/auth/staff"
-import type { Permission } from "@workspace/auth/staff"
+import type { Permission, StaffCheckOptions } from "@workspace/auth/staff"
 import { getAuth } from "./auth"
 
 const headers = () => new Headers(getRequestHeaders())
@@ -12,10 +12,14 @@ const headers = () => new Headers(getRequestHeaders())
  * reads or changes data is built from `staffFn` (or adds `requireStaff(permission)`),
  * so a missing session, a Storefront session, a missing second factor or an Account
  * without a Staff role never reaches the handler. The UI only hides controls.
+ * Sensitive actions pass `{ fresh: true }` (a sign-in from the last 10 minutes).
  */
-export const requireStaff = (permission?: Permission) =>
+export const requireStaff = (
+  permission?: Permission,
+  options?: StaffCheckOptions
+) =>
   createMiddleware({ type: "function" }).server(async ({ next }) => {
-    const access = await staffAccess(getAuth(), headers(), permission)
+    const access = await staffAccess(getAuth(), headers(), permission, options)
     if (!access.ok) throw new Error(`Admin access denied: ${access.reason}`)
     return next({
       context: {
@@ -36,6 +40,7 @@ const staffFn = createServerFn().middleware([requireStaff()])
 export const getStaffMember = staffFn.handler(({ context }) => ({
   ...context.staff,
   canReadAudit: hasPermission(context.staff.role, { audit: ["read"] }),
+  canManageStaff: hasPermission(context.staff.role, { staff: ["invite"] }),
 }))
 
 /**

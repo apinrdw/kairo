@@ -155,7 +155,7 @@ export function invitationsPlugin({
     id: "kairo-invitations",
     endpoints: {
       sendInvitation: createAuthEndpoint(
-        "/staff/invitations",
+        "/staff/invitations/send",
         {
           method: "POST",
           body: z.object({ email: z.email(), role: z.enum(STAFF_ROLES) }),

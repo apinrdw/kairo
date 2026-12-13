@@ -29,8 +29,13 @@ type SignedIn = {
   user: { id: string; role?: unknown }
 }
 
-type Verdict<S extends SignedIn> =
-  | { ok: true; role: StaffRole; user: S["user"]; session: S["session"] }
+type Verdict<TSession extends SignedIn> =
+  | {
+      ok: true
+      role: StaffRole
+      user: TSession["user"]
+      session: TSession["session"]
+    }
   | { ok: false; reason: StaffDenial }
 
 export type StaffAccess = Verdict<Session>
@@ -44,11 +49,11 @@ export interface StaffCheckOptions {
  * The Staff rules applied to a session Better Auth already loaded. `staffAccess` uses
  * it for requests; Admin auth endpoints use it on `ctx.context.session`.
  */
-export function staffVerdict<S extends SignedIn>(
-  found: S | null | undefined,
+export function staffVerdict<TSession extends SignedIn>(
+  found: TSession | null | undefined,
   permission?: Permission,
   options: StaffCheckOptions = {}
-): Verdict<S> {
+): Verdict<TSession> {
   // Both apps sign cookies with the same secret, so a Storefront token replayed under
   // the Admin cookie name verifies; the session's app tag is what rejects it.
   if (!found || found.session.app !== "admin") {
@@ -86,5 +91,7 @@ export async function staffAccess(
 export { hasOwner } from "./setup"
 export { hasPermission } from "./access"
 export { listAuditEvents } from "./audit"
+export { listPendingInvitations } from "./pending-invitations"
+export type { PendingInvitation } from "./pending-invitations"
 export type { AuditEvent, AuditPage, AuditPerson, Json } from "./audit"
 export type { Permission, StaffRole } from "./access"

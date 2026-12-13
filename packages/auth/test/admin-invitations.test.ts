@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { staffAccess } from "../src/staff"
+import { listPendingInvitations, staffAccess } from "../src/staff"
 import {
   adminApp,
   cookieFrom,
@@ -34,7 +34,7 @@ async function invite(
   role = "manager"
 ) {
   const send = await admin.post(
-    "/staff/invitations",
+    "/staff/invitations/send",
     { email, role },
     ownerCookie
   )
@@ -64,7 +64,7 @@ describe("Sending a Staff invitation", () => {
     const invitee = person("Mia Manager")
 
     const send = await admin.post(
-      "/staff/invitations",
+      "/staff/invitations/send",
       { email: invitee.email, role: "manager" },
       cookie
     )
@@ -98,7 +98,7 @@ describe("Who may invite", () => {
       const sent = admin.outbox.length
 
       const send = await admin.post(
-        "/staff/invitations",
+        "/staff/invitations/send",
         { email: person().email, role: "support" },
         cookie
       )
@@ -116,18 +116,18 @@ describe("Who may invite", () => {
     vi.setSystemTime(start)
     const admin = adminApp()
     const { cookie } = await setUpOwner(admin)
-    const invite = () =>
+    const send = () =>
       admin.post(
-        "/staff/invitations",
+        "/staff/invitations/send",
         { email: person().email, role: "support" },
         cookie
       )
 
     vi.setSystemTime(start + 9 * MINUTE)
-    expect((await invite()).status).toBe(200)
+    expect((await send()).status).toBe(200)
 
     vi.setSystemTime(start + 10 * MINUTE + 1000)
-    const stale = await invite()
+    const stale = await send()
     expect(stale.status).toBe(403)
     expect(await stale.json()).toMatchObject({ code: "STALE_SESSION" })
   })
@@ -335,7 +335,7 @@ describe("Revoking an invitation", () => {
     const { cookie: ownerCookie } = await setUpOwner(admin)
     const invitee = person()
     const send = await admin.post(
-      "/staff/invitations",
+      "/staff/invitations/send",
       { email: invitee.email, role: "manager" },
       ownerCookie
     )
@@ -412,12 +412,39 @@ describe("Inviting someone who is already Staff", () => {
     const { owner, cookie } = await setUpOwner(admin)
 
     const send = await admin.post(
-      "/staff/invitations",
+      "/staff/invitations/send",
       { email: owner.email, role: "support" },
       cookie
     )
 
     expect(send.status).toBe(409)
     expect(await send.json()).toMatchObject({ code: "ALREADY_STAFF" })
+  })
+})
+
+describe("Listing pending invitations", () => {
+  it("shows only invitations that can still be accepted, newest first", async () => {
+    const admin = adminApp()
+    const { cookie: ownerCookie } = await setUpOwner(admin)
+    const accepted = person()
+    const token = await invite(admin, ownerCookie, accepted.email)
+    await admin.post(
+      "/staff/invitations/accept",
+      { token },
+      await newStaffSession(admin, token, accepted)
+    )
+    const replaced = person()
+    await invite(admin, ownerCookie, replaced.email, "support")
+    await invite(admin, ownerCookie, replaced.email, "manager")
+    const other = person()
+    await invite(admin, ownerCookie, other.email, "owner")
+
+    const pending = await listPendingInvitations(env.DB)
+
+    expect(pending).toMatchObject([
+      { email: other.email, role: "owner" },
+      { email: replaced.email, role: "manager" },
+    ])
+    expect(pending[0].expiresAt).toBeInstanceOf(Date)
   })
 })
