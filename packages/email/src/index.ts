@@ -31,4 +31,4 @@ export function createEmailSender(env: EmailEnv): EmailSender {
   }
 }
 
-export { verifyEmail } from "./templates"
+export { resetPasswordEmail, verifyEmail } from "./templates"

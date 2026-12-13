@@ -23,3 +23,18 @@ export function verifyEmail({
     html: `<p>Welcome to Kairo.</p><p><a href="${escapeHtml(url)}">Verify your email</a></p><p>If you didn't create a Kairo account, ignore this email.</p>`,
   }
 }
+
+export function resetPasswordEmail({
+  to,
+  url,
+}: {
+  to: string
+  url: string
+}): EmailMessage {
+  return {
+    to,
+    subject: "Reset your Kairo password",
+    text: `Someone asked to reset the password for your Kairo account. Open this link within an hour to choose a new one:\n\n${url}\n\nIf it wasn't you, ignore this email. Your password stays the same.`,
+    html: `<p>Someone asked to reset the password for your Kairo account.</p><p><a href="${escapeHtml(url)}">Choose a new password</a> (the link works for an hour)</p><p>If it wasn't you, ignore this email. Your password stays the same.</p>`,
+  }
+}

@@ -1,10 +1,11 @@
 import { betterAuth } from "better-auth"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
-import { verifyEmail } from "@workspace/email"
+import { resetPasswordEmail, verifyEmail } from "@workspace/email"
 import { emailSender, sharedOptions } from "./shared"
 import type { AuthDeps, AuthEnv } from "./shared"
 
-const DAY = 60 * 60 * 24
+const HOUR = 60 * 60
+const DAY = 24 * HOUR
 
 /** The Storefront's Better Auth instance: Customer sign-up and sign-in. */
 export function createStorefrontAuth(env: AuthEnv, deps: AuthDeps = {}) {
@@ -23,6 +24,13 @@ export function createStorefrontAuth(env: AuthEnv, deps: AuthDeps = {}) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: HOUR,
+      // The reset itself runs without a session, so "other sessions" means all of them.
+      // Sessions live on the shared Account, so this also signs it out of the Admin.
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        await sendEmail(resetPasswordEmail({ to: user.email, url }))
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
