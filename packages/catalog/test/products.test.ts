@@ -165,6 +165,7 @@ describe("Setting a Variant's price, fulfilment and Stock", () => {
         stock: 12,
         available: true,
         optionValueIds: [],
+        imageId: null,
       },
     })
   })

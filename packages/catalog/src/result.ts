@@ -50,6 +50,11 @@ export type DomainError =
   | { code: "combination-taken"; message: string }
   | { code: "variants-locked"; productId: string; message: string }
   | { code: "last-variant"; message: string }
+  | { code: "image-too-large"; message: string }
+  | { code: "unsupported-image"; message: string }
+  | { code: "image-not-found"; id: string; message: string }
+  | { code: "invalid-image-order"; message: string }
+  | { code: "image-not-of-product"; message: string }
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 

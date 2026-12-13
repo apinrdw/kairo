@@ -1,9 +1,17 @@
 import { and, asc, eq, exists, inArray, isNotNull, sql } from "drizzle-orm"
 import { productNotFound } from "./products"
 import { ok } from "./result"
-import { categories, productCategories, products, variants } from "./schema"
+import { imageColumns } from "./gallery"
+import {
+  categories,
+  productCategories,
+  productImages,
+  products,
+  variants,
+} from "./schema"
 import type { Category } from "./categories"
 import type { CatalogDb } from "./db"
+import type { ProductImage } from "./gallery"
 import type { Result } from "./result"
 
 export function listingCommands(db: CatalogDb) {
@@ -18,6 +26,30 @@ export function listingCommands(db: CatalogDb) {
       .innerJoin(categories, eq(categories.id, productCategories.categoryId))
       .where(eq(productCategories.productId, productId))
       .orderBy(asc(categories.name))
+  }
+
+  /** The first gallery image of each Published Product in a Category. */
+  async function firstImages(categoryId: string) {
+    const rows = await db
+      .select({ productId: productImages.productId, ...imageColumns })
+      .from(productImages)
+      .innerJoin(
+        productCategories,
+        eq(productCategories.productId, productImages.productId)
+      )
+      .innerJoin(products, eq(products.id, productImages.productId))
+      .where(
+        and(
+          eq(productCategories.categoryId, categoryId),
+          eq(products.status, "published")
+        )
+      )
+      .orderBy(asc(productImages.position), asc(productImages.id))
+    const first = new Map<string, ListingImage>()
+    for (const { productId, id: _, ...image } of rows) {
+      if (!first.has(productId)) first.set(productId, image)
+    }
+    return first
   }
 
   return {
@@ -116,6 +148,7 @@ export function listingCommands(db: CatalogDb) {
           return lowest && first
             ? [
                 {
+                  productId: first.productId,
                   slug: first.slug,
                   name: first.name,
                   publishedAt: first.publishedAt?.getTime() ?? 0,
@@ -126,10 +159,14 @@ export function listingCommands(db: CatalogDb) {
         }
       )
       entries.sort(compareBy[input.sort ?? "newest"])
+      const thumbnails = await firstImages(category.id)
 
       return {
         category,
-        products: entries.map(({ publishedAt: _, ...entry }) => entry),
+        products: entries.map(({ publishedAt: _, productId, ...entry }) => ({
+          ...entry,
+          image: thumbnails.get(productId) ?? null,
+        })),
       }
     },
   }
@@ -145,7 +182,11 @@ export type ListingEntry = {
   price: number
   /** The Compare-at price of the Variant with that price, if it has one. */
   compareAtPrice: number | null
+  /** The first gallery image, shown as a thumbnail; null without images. */
+  image: ListingImage | null
 }
+
+export type ListingImage = Omit<ProductImage, "id">
 
 export type CategoryPage = { category: Category; products: ListingEntry[] }
 

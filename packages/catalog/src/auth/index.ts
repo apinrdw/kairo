@@ -125,12 +125,13 @@ export interface StaffAccess {
  * A Staff member who still has a one-time password is refused with
  * `password-change-required`, except for calls made `forPasswordChange`
  * (the change-password screen and what it needs).
+ * Pass `images` (the R2 bucket) so the catalog can change Product images.
  */
 export async function authenticateStaff(
   auth: StaffAuth,
   d1: D1Database,
   headers: Headers,
-  options: { forPasswordChange?: boolean } = {}
+  options: { forPasswordChange?: boolean; images?: R2Bucket } = {}
 ): Promise<Result<StaffAccess>> {
   const session = await auth.api.getSession({ headers })
   if (!session) {
@@ -148,7 +149,7 @@ export async function authenticateStaff(
   }
   return ok({
     staff: { id, name, email, mustChangePassword: Boolean(mustChangePassword) },
-    catalog: createCatalog(d1),
+    catalog: createCatalog(d1, options.images),
     staffAccounts: staffAccounts(auth, headers),
   })
 }

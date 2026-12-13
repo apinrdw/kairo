@@ -25,8 +25,10 @@ describe("The Storefront Product page", () => {
           compareAtPrice: 200_000,
           fulfilment: "digital",
           optionValueIds: [],
+          imageId: null,
         },
       ],
+      images: [],
     })
   })
 
@@ -99,6 +101,7 @@ describe("The Storefront Product page", () => {
         compareAtPrice: null,
         fulfilment: "physical",
         optionValueIds: [s, red],
+        imageId: null,
       },
       {
         id: expect.any(String),
@@ -106,6 +109,7 @@ describe("The Storefront Product page", () => {
         compareAtPrice: 150_000,
         fulfilment: "digital",
         optionValueIds: [m, red],
+        imageId: null,
       },
     ])
   })

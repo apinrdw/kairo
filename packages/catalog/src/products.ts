@@ -16,6 +16,8 @@ import { products, variants } from "./schema"
 import { slugify } from "./slug"
 import { findOptions } from "./options"
 import { findVariants } from "./variants"
+import { findImages } from "./gallery"
+import type { ProductImage } from "./gallery"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
 import type { ProductStatus } from "./schema"
@@ -34,7 +36,12 @@ export type Product = {
 }
 
 /** A Product with its Options and Variants, as Staff edit it in the Admin. */
-export type ProductDetail = Product & { options: Option[]; variants: Variant[] }
+export type ProductDetail = Product & {
+  options: Option[]
+  variants: Variant[]
+  /** The gallery, in the order Staff chose. */
+  images: ProductImage[]
+}
 
 type ProductInput = { name: string; slug?: string; description?: string }
 
@@ -117,6 +124,7 @@ export function productCommands(db: CatalogDb) {
         ...product,
         options: [],
         variants: await findVariants(db, product.id),
+        images: [],
       })
     },
 
@@ -199,14 +207,16 @@ export function productCommands(db: CatalogDb) {
     async getProduct(input: { id: string }): Promise<Result<ProductDetail>> {
       const product = await findProduct(input.id)
       if (!product) return productNotFound(input.id)
-      const [productOptions, productVariants] = await Promise.all([
+      const [productOptions, productVariants, images] = await Promise.all([
         findOptions(db, product.id),
         findVariants(db, product.id),
+        findImages(db, product.id),
       ])
       return ok({
         ...product,
         options: productOptions,
         variants: productVariants,
+        images,
       })
     },
 

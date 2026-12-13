@@ -1,7 +1,9 @@
 import { useState } from "react"
 import { createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
-import type { Option, PageVariant } from "@workspace/catalog"
+import { imageUrl } from "@workspace/catalog/images"
+import type { Option, PageVariant, ProductImage } from "@workspace/catalog"
+import type { ImageDelivery } from "@workspace/catalog/images"
 import { getProductPage } from "@/server/products"
 
 export const Route = createFileRoute("/products/$slug")({
@@ -23,6 +25,15 @@ function ProductPage() {
   const [variantId, setVariantId] = useState(product.variants.at(0)?.id)
   const variant =
     product.variants.find((v) => v.id === variantId) ?? product.variants.at(0)
+  const [imageId, setImageId] = useState(
+    variant?.imageId ?? product.images.at(0)?.id
+  )
+
+  function chooseVariant(chosen: PageVariant | undefined) {
+    setVariantId(chosen?.id)
+    // A Variant with its own image (Red -> the red photo) switches to it.
+    if (chosen?.imageId) setImageId(chosen.imageId)
+  }
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
@@ -38,6 +49,13 @@ function ProductPage() {
         )}
       </div>
 
+      <Gallery
+        images={product.images}
+        shownId={imageId}
+        onShow={setImageId}
+        delivery={product.imageDelivery}
+      />
+
       {variant && (
         <>
           <VariantPrice variant={variant} />
@@ -47,8 +65,8 @@ function ProductPage() {
               option={option}
               chosen={variant.optionValueIds[index]}
               onChoose={(valueId) =>
-                setVariantId(
-                  variantChosen(product.variants, variant, index, valueId)?.id
+                chooseVariant(
+                  variantChosen(product.variants, variant, index, valueId)
                 )
               }
             />
@@ -82,6 +100,53 @@ function variantChosen(
   return (
     variants.find((v) => v.optionValueIds.every((id, i) => id === wanted[i])) ??
     variants.find((v) => v.optionValueIds[index] === valueId)
+  )
+}
+
+function Gallery({
+  images,
+  shownId,
+  onShow,
+  delivery,
+}: {
+  images: ProductImage[]
+  shownId: string | undefined
+  onShow: (imageId: string) => void
+  delivery: ImageDelivery
+}) {
+  const shown = images.find((image) => image.id === shownId) ?? images.at(0)
+  if (!shown) return null
+  return (
+    <section aria-label="Images" className="flex flex-col gap-3">
+      <img
+        src={imageUrl(shown.key, "large", delivery)}
+        alt={shown.alt}
+        width={shown.width}
+        height={shown.height}
+        className="aspect-square w-full rounded-lg bg-muted object-contain"
+      />
+      {images.length > 1 && (
+        <ul className="flex flex-wrap gap-2">
+          {images.map((image, index) => (
+            <li key={image.id}>
+              <button
+                type="button"
+                aria-label={`Show image ${index + 1}`}
+                aria-pressed={image.id === shown.id}
+                onClick={() => onShow(image.id)}
+                className="block size-16 overflow-hidden rounded-md border aria-pressed:border-foreground aria-pressed:ring-2 aria-pressed:ring-foreground"
+              >
+                <img
+                  src={imageUrl(image.key, "thumbnail", delivery)}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

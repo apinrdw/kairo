@@ -10,8 +10,8 @@ import {
   sql,
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
-import type { BatchItem } from "drizzle-orm/batch"
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
+import { nextPosition, reorder, sameMembers } from "./positions"
 import { fail, ok } from "./result"
 import {
   optionValues,
@@ -81,44 +81,7 @@ function refreshOptionKeys(db: CatalogDb, productId: string) {
     .where(eq(variants.productId, productId))
 }
 
-/** Inside a statement: one past the last position of the rows under `parentId`. */
-const nextPosition = (
-  table: SQLiteTable,
-  position: SQLiteColumn,
-  parent: SQLiteColumn,
-  parentId: string
-) =>
-  sql<number>`(select coalesce(max(${position}), -1) + 1 from ${table} where ${parent} = ${parentId})`
-
-/**
- * Inside a statement: the rows of `table` under `parentId` are exactly
- * `ids`. Every reorder statement carries it, so a stale or partial order
- * changes nothing at all (ADR 0002).
- */
-function sameMembers(
-  table: SQLiteTable,
-  parent: SQLiteColumn,
-  parentId: string,
-  id: SQLiteColumn,
-  ids: string[]
-) {
-  return and(
-    sql`(select count(*) from ${table} where ${parent} = ${parentId}) = ${ids.length}`,
-    sql`(select count(*) from ${table} where ${parent} = ${parentId} and ${inArray(id, ids)}) = ${ids.length}`
-  )
-}
-
 export function optionCommands(db: CatalogDb) {
-  /** Runs the guarded position updates in one batch; true if they all went through. */
-  async function reorder<TStatement extends BatchItem<"sqlite">>(
-    statements: TStatement[]
-  ): Promise<boolean> {
-    const [first, ...rest] = statements
-    if (!first) return false
-    const results: unknown[] = await db.batch([first, ...rest])
-    return results.every((rows) => Array.isArray(rows) && rows.length > 0)
-  }
-
   async function findStatus(productId: string) {
     const [product] = await db
       .select({ status: products.status, publishedAt: products.publishedAt })
@@ -245,6 +208,7 @@ export function optionCommands(db: CatalogDb) {
         )
       )
       const updated = await reorder(
+        db,
         ids.map((id, position) =>
           db
             .update(options)
@@ -277,6 +241,7 @@ export function optionCommands(db: CatalogDb) {
         ids
       )
       const updated = await reorder(
+        db,
         ids.map((id, position) =>
           db
             .update(optionValues)

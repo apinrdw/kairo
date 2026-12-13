@@ -1,8 +1,10 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
+import { findImages } from "./gallery"
 import { findOptions } from "./options"
 import { products, variants } from "./schema"
 import { findCombinations } from "./variants"
 import type { CatalogDb } from "./db"
+import type { ProductImage } from "./gallery"
 import type { Option } from "./options"
 import type { Fulfilment } from "./variants"
 
@@ -14,6 +16,8 @@ export type PageVariant = {
   fulfilment: Fulfilment
   /** One value id per Option of the page, in Option order. */
   optionValueIds: string[]
+  /** The gallery image to show when this Variant is picked, if any. */
+  imageId: string | null
 }
 
 export type ProductPage = {
@@ -28,6 +32,8 @@ export type ProductPage = {
    */
   options: Option[]
   variants: PageVariant[]
+  /** The gallery, in the order Staff chose. */
+  images: ProductImage[]
 }
 
 export function storefrontQueries(db: CatalogDb) {
@@ -60,6 +66,7 @@ export function storefrontQueries(db: CatalogDb) {
           price: variants.price,
           compareAtPrice: variants.compareAtPrice,
           fulfilment: variants.fulfilment,
+          imageId: variants.imageId,
         })
         .from(variants)
         .where(
@@ -70,9 +77,10 @@ export function storefrontQueries(db: CatalogDb) {
           )
         )
         .orderBy(asc(variants.createdAt), asc(variants.id))
-      const [allOptions, combinations] = await Promise.all([
+      const [allOptions, combinations, images] = await Promise.all([
         findOptions(db, product.id),
         findCombinations(db, product.id),
+        findImages(db, product.id),
       ])
 
       const offered: PageVariant[] = rows.flatMap(({ price, ...variant }) =>
@@ -98,6 +106,7 @@ export function storefrontQueries(db: CatalogDb) {
           values: option.values.filter((value) => offeredValues.has(value.id)),
         })),
         variants: offered,
+        images,
       }
     },
   }

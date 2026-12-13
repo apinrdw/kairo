@@ -1,6 +1,7 @@
 // Not a deployed Worker. This config lets the catalog package apply its
 // migrations to the shared local D1 and gives the tests their D1 binding.
-// Keep the d1_databases entry identical to the one in each app's wrangler.jsonc.
+// Keep the d1_databases and r2_buckets entries identical to the ones in each
+// app's wrangler.jsonc.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "kairo-catalog",
@@ -15,6 +16,8 @@
       "migrations_pattern": "migrations/*/migration.sql",
     },
   ],
+  // Product images (originals only). Local state lives in <repo>/.wrangler/state.
+  "r2_buckets": [{ "binding": "IMAGES_BUCKET", "bucket_name": "kairo-images" }],
   "env": {
     // `npm run seed:staff -- --remote`: the same database, reached remotely.
     "remote": {

@@ -14,16 +14,20 @@ import { PricingForm } from "@/components/variant-pricing-form"
 import { VariantsEditor } from "@/components/variants-editor"
 import { StatusBadge } from "@/components/status-badge"
 import { ProductCategoriesForm } from "@/components/product-categories-form"
+import { ProductGallery } from "@/components/product-gallery"
+import { VariantImagePicker } from "@/components/variant-image-picker"
+import { getImageDelivery } from "@/server/images"
 
 export const Route = createFileRoute("/products/$id")({
   loader: async ({ params }) => {
-    const [product, categories, assigned] = await Promise.all([
+    const [product, categories, assigned, imageDelivery] = await Promise.all([
       getProduct({ data: { id: params.id } }),
       listCategories(),
       listProductCategories({ data: { productId: params.id } }),
+      getImageDelivery(),
     ])
     if (!product.ok) throw notFound()
-    return { ...product.value, categories, assigned }
+    return { ...product.value, categories, assigned, imageDelivery }
   },
   component: ProductScreen,
 })
@@ -101,6 +105,18 @@ function ProductScreen() {
         <OptionsEditor product={product} run={run} />
       </section>
 
+      <section aria-labelledby="images" className="flex flex-col gap-3">
+        <h2 id="images" className="text-lg font-medium">
+          Images
+        </h2>
+        <ProductGallery
+          productId={product.id}
+          images={product.images}
+          delivery={product.imageDelivery}
+          run={run}
+        />
+      </section>
+
       {defaultVariant ? (
         <section aria-labelledby="pricing" className="flex flex-col gap-3">
           <h2 id="pricing" className="text-lg font-medium">
@@ -109,6 +125,11 @@ function ProductScreen() {
           <PricingForm
             key={defaultVariant.id}
             variant={defaultVariant}
+            run={run}
+          />
+          <VariantImagePicker
+            variant={defaultVariant}
+            images={product.images}
             run={run}
           />
         </section>

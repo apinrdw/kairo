@@ -5,6 +5,7 @@ import type { ProductDetail, Variant } from "@workspace/catalog"
 import { createVariant, removeVariant } from "@/server/options"
 import type { RunCommand } from "@/lib/use-command"
 import { PricingForm } from "@/components/variant-pricing-form"
+import { VariantImagePicker } from "@/components/variant-image-picker"
 
 /**
  * The Variants of a Product with Options: each one's combination and its
@@ -48,6 +49,11 @@ export function VariantsEditor({
               </Button>
             </div>
             <PricingForm variant={variant} run={run} />
+            <VariantImagePicker
+              variant={variant}
+              images={product.images}
+              run={run}
+            />
           </li>
         ))}
       </ul>

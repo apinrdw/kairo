@@ -84,6 +84,7 @@ describe("The Storefront Category page", () => {
           name: "Published Novel",
           price: 100_000,
           compareAtPrice: null,
+          image: null,
         },
       ],
     })

@@ -13,6 +13,7 @@ import { alias } from "drizzle-orm/sqlite-core"
 import { fail, ok } from "./result"
 import {
   optionValues,
+  productImages,
   options,
   products,
   variantOptionValues,
@@ -35,6 +36,8 @@ export type Variant = {
   available: boolean
   /** One Option value id per Option of its Product, in Option order. */
   optionValueIds: string[]
+  /** The Product image shown when this Variant is picked, if any. */
+  imageId: string | null
 }
 
 export type VariantPricing = {
@@ -51,6 +54,7 @@ const variantColumns = {
   fulfilment: variants.fulfilment,
   stock: variants.stock,
   available: variants.available,
+  imageId: variants.imageId,
 }
 
 export async function findVariants(
@@ -272,14 +276,65 @@ export function variantCommands(db: CatalogDb) {
         .set(pricing.value)
         .where(eq(variants.id, input.id))
         .returning({ ...variantColumns, productId: variants.productId })
-      if (!updated) return variantNotFound(input.id)
-      const { productId, ...variant } = updated
-      const combinations = await findCombinations(db, productId)
-      return ok({
-        ...variant,
-        optionValueIds: combinations.get(variant.id) ?? [],
+      return updated ? withCombination(updated) : variantNotFound(input.id)
+    },
+
+    /**
+     * Staff: show one of the Product's images when this Variant is picked,
+     * or none (`imageId: null`). An image of another Product is refused.
+     */
+    async setVariantImage(input: {
+      id: string
+      imageId: string | null
+    }): Promise<Result<Variant>> {
+      const { imageId } = input
+      const [updated] = await db
+        .update(variants)
+        .set({ imageId })
+        .where(
+          and(
+            eq(variants.id, input.id),
+            imageId === null
+              ? undefined
+              : exists(
+                  db
+                    .select({ id: productImages.id })
+                    .from(productImages)
+                    .where(
+                      and(
+                        eq(productImages.id, imageId),
+                        eq(productImages.productId, variants.productId)
+                      )
+                    )
+                )
+          )
+        )
+        .returning({ ...variantColumns, productId: variants.productId })
+      if (updated) return withCombination(updated)
+
+      const [found] = await db
+        .select({ id: variants.id })
+        .from(variants)
+        .where(eq(variants.id, input.id))
+      if (!found) return variantNotFound(input.id)
+      return fail({
+        code: "image-not-of-product",
+        message: "Choose one of this Product's images.",
       })
     },
+  }
+
+  async function withCombination({
+    productId,
+    ...variant
+  }: Omit<Variant, "optionValueIds"> & { productId: string }): Promise<
+    Result<Variant>
+  > {
+    const combinations = await findCombinations(db, productId)
+    return ok({
+      ...variant,
+      optionValueIds: combinations.get(variant.id) ?? [],
+    })
   }
 }
 

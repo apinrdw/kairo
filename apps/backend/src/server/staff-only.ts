@@ -27,6 +27,7 @@ export const staffOnly = createMiddleware({ type: "function" }).server(
       getRequestHeaders(),
       {
         forPasswordChange: serverFnMeta.filename.endsWith(PASSWORD_CHANGE_FILE),
+        images: env.IMAGES_BUCKET,
       }
     )
     if (!result.ok) {

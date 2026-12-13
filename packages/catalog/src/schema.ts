@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 
 export const categories = sqliteTable("categories", {
   id: text().primaryKey(),
@@ -62,6 +63,10 @@ export const variants = sqliteTable(
      * `variant_option_values` by the statements that change either.
      */
     optionKey: text().notNull().default(""),
+    /** The image shown when this Variant is picked: one of its Product's. */
+    imageId: text().references((): AnySQLiteColumn => productImages.id, {
+      onDelete: "set null",
+    }),
     createdAt: integer({ mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
@@ -142,4 +147,22 @@ export const productCategories = sqliteTable(
     primaryKey({ columns: [table.productId, table.categoryId] }),
     index("product_categories_category_id").on(table.categoryId),
   ]
+)
+
+/** A Product's gallery: originals in R2, shown in `position` order. */
+export const productImages = sqliteTable(
+  "product_images",
+  {
+    id: text().primaryKey(),
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** The R2 object key of the original. */
+    key: text().notNull().unique(),
+    width: integer({ mode: "number" }).notNull(),
+    height: integer({ mode: "number" }).notNull(),
+    alt: text().notNull().default(""),
+    position: integer({ mode: "number" }).notNull(),
+  },
+  (table) => [index("product_images_product_id").on(table.productId)]
 )

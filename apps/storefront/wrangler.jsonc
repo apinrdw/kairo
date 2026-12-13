@@ -15,4 +15,12 @@
       "migrations_pattern": "../../packages/catalog/migrations/*/migration.sql",
     },
   ],
+  // Product images: the same bucket as the other app (originals only).
+  "r2_buckets": [{ "binding": "IMAGES_BUCKET", "bucket_name": "kairo-images" }],
+  "vars": {
+    // Public origin of the bucket (its custom domain, never r2.dev), with
+    // Image Transformations on that zone. Placeholder: set it before the
+    // first deploy. Local dev ignores it and serves originals from /images.
+    "IMAGES_BASE_URL": "https://images.kairo.example",
+  },
 }

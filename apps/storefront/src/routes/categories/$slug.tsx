@@ -1,6 +1,8 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router"
 import { formatPrice } from "@workspace/catalog/format"
+import { imageUrl } from "@workspace/catalog/images"
 import type { CategorySort, ListingEntry } from "@workspace/catalog"
+import type { ImageDelivery } from "@workspace/catalog/images"
 import { getCategoryPage } from "@/server/categories"
 
 const sorts: { value: CategorySort; label: string }[] = [
@@ -33,7 +35,7 @@ export const Route = createFileRoute("/categories/$slug")({
 })
 
 function CategoryPage() {
-  const { category, products } = Route.useLoaderData()
+  const { category, products, imageDelivery } = Route.useLoaderData()
   const { sort = "newest" } = Route.useSearch()
   const navigate = Route.useNavigate()
 
@@ -74,7 +76,7 @@ function CategoryPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {products.map((product) => (
             <li key={product.slug}>
-              <ListedProduct product={product} />
+              <ListedProduct product={product} imageDelivery={imageDelivery} />
             </li>
           ))}
         </ul>
@@ -83,13 +85,32 @@ function CategoryPage() {
   )
 }
 
-function ListedProduct({ product }: { product: ListingEntry }) {
+function ListedProduct({
+  product,
+  imageDelivery,
+}: {
+  product: ListingEntry
+  imageDelivery: ImageDelivery
+}) {
+  const { image } = product
   return (
     <Link
       to="/products/$slug"
       params={{ slug: product.slug }}
       className="flex flex-col gap-1 rounded-lg border p-4 hover:bg-muted"
     >
+      <div className="mb-2 aspect-square overflow-hidden rounded-md bg-muted">
+        {image && (
+          <img
+            src={imageUrl(image.key, "thumbnail", imageDelivery)}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        )}
+      </div>
       <span className="font-medium">{product.name}</span>
       <span className="flex flex-wrap items-baseline gap-2 text-sm">
         <span>{formatPrice(product.price)}</span>
