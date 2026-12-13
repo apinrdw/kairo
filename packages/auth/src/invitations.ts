@@ -9,11 +9,12 @@ import { staffInvitationEmail } from "@workspace/email"
 import type { EmailSender } from "@workspace/email"
 import { hasFactor } from "./factor-guard"
 import { createPasswordAccount } from "./new-account"
-import { DENIALS, requireStaff } from "./staff-endpoint"
+import { STAFF_ROLES } from "./access"
+import { auditStatement } from "./audit"
+import { DENIALS, assertStaffEndpoint } from "./staff-endpoint"
 
 const DAY = 24 * 60 * 60 * 1000
 const INVITATION_LIFETIME = 7 * DAY
-const STAFF_ROLES = ["owner", "manager", "support"] as const
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest(
@@ -123,7 +124,7 @@ export function invitationsPlugin({
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["invite"] },
             { fresh: true }
@@ -145,7 +146,25 @@ export function invitationsPlugin({
           const now = Date.now()
           const expiresAt = now + INVITATION_LIFETIME
           // One batch: inviting the same email again revokes its pending invitation.
+          // The event comes first so it can name the invitation it replaces.
           await db.batch([
+            auditStatement(
+              db,
+              {
+                action: "invitation.sent",
+                actorUserId: owner.user.id,
+                subjectUserId: null,
+                subjectEmail: email,
+                details: { invitationId: id, role },
+              },
+              {
+                computedDetails: {
+                  supersededInvitationId: `SELECT id FROM staff_invitation
+                    WHERE email = ?5 AND accepted_at IS NULL AND revoked_at IS NULL
+                      AND expires_at > ${Math.trunc(now)}`,
+                },
+              }
+            ),
             db
               .prepare(
                 `UPDATE staff_invitation SET revoked_at = ?1, revoked_by = ?2
@@ -165,17 +184,6 @@ export function invitationsPlugin({
                 await sha256Hex(token),
                 expiresAt,
                 now
-              ),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 VALUES (?1, ?2, 'invitation.sent', NULL, ?3, ?4)`
-              )
-              .bind(
-                crypto.randomUUID(),
-                owner.user.id,
-                email,
-                JSON.stringify({ invitationId: id, role })
               ),
           ])
           await sendEmail(
@@ -280,17 +288,17 @@ export function invitationsPlugin({
                 "UPDATE user SET role = ?1 WHERE id = ?2 AND changes() = 1"
               )
               .bind(row.role, user.id),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?1, ?2, 'invitation.accepted', ?2, ?3, ?4 WHERE changes() = 1`
-              )
-              .bind(
-                crypto.randomUUID(),
-                user.id,
-                row.email,
-                JSON.stringify({ invitationId: row.id, role: row.role })
-              ),
+            auditStatement(
+              db,
+              {
+                action: "invitation.accepted",
+                actorUserId: user.id,
+                subjectUserId: user.id,
+                subjectEmail: row.email,
+                details: { invitationId: row.id, role: row.role },
+              },
+              { when: "changes() = 1" }
+            ),
           ])
           if (accepted.meta.changes !== 1) {
             // Lost a race with another accept or a revoke: report what happened.
@@ -309,11 +317,20 @@ export function invitationsPlugin({
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["invite"] },
             { fresh: true }
           )
+          const notPending = new APIError("GONE", {
+            code: "INVITATION_NOT_PENDING",
+            message: "This invitation is no longer pending.",
+          })
+          const invitation = await db
+            .prepare("SELECT email, role FROM staff_invitation WHERE id = ?")
+            .bind(ctx.body.id)
+            .first<{ email: string; role: string }>()
+          if (!invitation) throw notPending
           const now = Date.now()
           const [revoked] = await db.batch([
             db
@@ -322,20 +339,19 @@ export function invitationsPlugin({
                  WHERE id = ?3 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?1`
               )
               .bind(now, owner.user.id, ctx.body.id),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?1, ?2, 'invitation.revoked', NULL, email, json_object('invitationId', id, 'role', role)
-                 FROM staff_invitation WHERE id = ?3 AND changes() = 1`
-              )
-              .bind(crypto.randomUUID(), owner.user.id, ctx.body.id),
+            auditStatement(
+              db,
+              {
+                action: "invitation.revoked",
+                actorUserId: owner.user.id,
+                subjectUserId: null,
+                subjectEmail: invitation.email,
+                details: { invitationId: ctx.body.id, role: invitation.role },
+              },
+              { when: "changes() = 1" }
+            ),
           ])
-          if (revoked.meta.changes !== 1) {
-            throw new APIError("GONE", {
-              code: "INVITATION_NOT_PENDING",
-              message: "This invitation is no longer pending.",
-            })
-          }
+          if (revoked.meta.changes !== 1) throw notPending
           return ctx.json({ id: ctx.body.id })
         }
       ),

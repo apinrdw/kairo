@@ -19,7 +19,7 @@ export function createStorefrontAuth(
   env: StorefrontAuthEnv,
   deps: AuthDeps = {}
 ) {
-  const shared = sharedOptions(env, "storefront")
+  const shared = sharedOptions(env, "storefront", deps)
   const sendEmail = emailSender(env, deps)
   return betterAuth({
     ...shared,

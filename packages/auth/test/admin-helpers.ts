@@ -46,7 +46,10 @@ export function adminApp(origin = ADMIN) {
   const outbox: Array<EmailMessage> = []
   const auth = createAdminAuth(
     { ...env, BETTER_AUTH_URL: origin, ADMIN_SETUP_TOKEN: SETUP_TOKEN },
-    { sendEmail: async (message) => void outbox.push(message) }
+    {
+      sendEmail: async (message) => void outbox.push(message),
+      rateLimit: false,
+    }
   )
   return { auth, outbox, origin, ...client(origin, auth.handler) }
 }

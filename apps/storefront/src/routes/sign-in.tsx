@@ -95,7 +95,7 @@ function SignIn() {
       </Button>
       {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
       <p className="text-sm">
-        New to Kairo? <Link to="/sign-up">Create an account</Link>
+        New to Kairo? <Link to="/sign-up">Create an Account</Link>
       </p>
     </AuthPage>
   )

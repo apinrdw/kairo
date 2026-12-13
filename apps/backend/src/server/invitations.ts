@@ -1,5 +1,7 @@
+import { env } from "cloudflare:workers"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
+import { hasFactor } from "@workspace/auth/staff"
 import { getAuth } from "./auth"
 
 /**
@@ -33,8 +35,9 @@ export const getInvitationStage = createServerFn({ method: "GET" })
     if (found.session.mfaPending === false) {
       return { invitation, stage: "accept" } as const
     }
-    // A pending session for an Account that already has TOTP signs in again.
-    if (found.user.twoFactorEnabled) {
+    // A pending session for an Account that already has a factor (TOTP or a
+    // passkey) signs in again with it.
+    if (await hasFactor(env.DB, found.user.id)) {
       return { invitation, stage: "account" } as const
     }
     const accounts = await auth.api.listUserAccounts({ headers })

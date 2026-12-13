@@ -5,11 +5,10 @@ import {
   sessionMiddleware,
 } from "better-auth/api"
 import * as z from "zod"
-import { isStaffRole } from "./access"
+import { STAFF_ROLES, isStaffRole } from "./access"
 import type { StaffRole } from "./access"
-import { requireStaff } from "./staff-endpoint"
-
-const STAFF_ROLES = ["owner", "manager", "support"] as const
+import { auditStatement } from "./audit"
+import { assertStaffEndpoint } from "./staff-endpoint"
 
 /**
  * SQL condition, true while an Account whose current role is bound at `param` may lose it without
@@ -70,7 +69,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["change-role"] },
             { fresh: true }
@@ -87,18 +86,17 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
                  WHERE id = ?2 AND role = ?3 AND ${keepsAnOwner("?3")}`
               )
               .bind(role, userId, member.role, now),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?1, ?2, 'role.changed', ?3, ?4, ?5 WHERE changes() = 1`
-              )
-              .bind(
-                crypto.randomUUID(),
-                owner.user.id,
-                userId,
-                member.email,
-                JSON.stringify({ from: member.role, to: role })
-              ),
+            auditStatement(
+              db,
+              {
+                action: "role.changed",
+                actorUserId: owner.user.id,
+                subjectUserId: userId,
+                subjectEmail: member.email,
+                details: { from: member.role, to: role },
+              },
+              { when: "changes() = 1" }
+            ),
           ])
           if (changed.meta.changes !== 1) {
             throw await refusal(db, userId, member.role)
@@ -119,7 +117,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["remove"] },
             { fresh: true }
@@ -133,18 +131,17 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
                  WHERE id = ?1 AND role = ?2 AND ${keepsAnOwner("?2")}`
               )
               .bind(userId, member.role, Date.now()),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?1, ?2, 'staff.removed', ?3, ?4, ?5 WHERE changes() = 1`
-              )
-              .bind(
-                crypto.randomUUID(),
-                owner.user.id,
-                userId,
-                member.email,
-                JSON.stringify({ role: member.role })
-              ),
+            auditStatement(
+              db,
+              {
+                action: "staff.removed",
+                actorUserId: owner.user.id,
+                subjectUserId: userId,
+                subjectEmail: member.email,
+                details: { role: member.role },
+              },
+              { when: "changes() = 1" }
+            ),
             // The subquery runs once, so this deletes only if the event was written.
             db
               .prepare(
@@ -173,7 +170,7 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const owner = requireStaff(
+          const owner = assertStaffEndpoint(
             ctx.context.session,
             { staff: ["reset-factors"] },
             { fresh: true }
@@ -199,18 +196,18 @@ export function staffMembersPlugin({ db }: { db: D1Database }) {
                  WHERE id = ?1 AND role = ?2`
               )
               .bind(userId, member.role, Date.now()),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?1, ?2, 'factors.reset', ?3, ?4, ?5 WHERE changes() = 1`
-              )
-              .bind(
-                eventId,
-                owner.user.id,
-                userId,
-                member.email,
-                JSON.stringify({ role: member.role })
-              ),
+            auditStatement(
+              db,
+              {
+                id: eventId,
+                action: "factors.reset",
+                actorUserId: owner.user.id,
+                subjectUserId: userId,
+                subjectEmail: member.email,
+                details: { role: member.role },
+              },
+              { when: "changes() = 1" }
+            ),
             ...["two_factor", "admin_passkey"].map((table) =>
               db
                 .prepare(

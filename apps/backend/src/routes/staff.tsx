@@ -3,7 +3,8 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { adminAuthClient } from "@workspace/auth/client/admin"
 import { Button } from "@workspace/ui/components/button"
 import { Field, FormMessage } from "@workspace/ui/components/auth-form"
-import { StaffMembers } from "@/components/staff-members"
+import { isStaffRole } from "@workspace/auth/access"
+import { StaffMembers, StaffRoleOptions } from "@/components/staff-members"
 import { useAuthAction } from "@/components/use-auth-action"
 import { getStaffPage } from "@/server/staff-page"
 
@@ -29,10 +30,12 @@ function Staff() {
     event.preventDefault()
     const formElement = event.currentTarget
     const form = new FormData(formElement)
+    const role = form.get("role")
+    if (!isStaffRole(role)) return
     const result = await invite.run(() =>
       adminAuthClient.staff.invitations.send({
         email: String(form.get("email")),
-        role: String(form.get("role")) as "owner" | "manager" | "support",
+        role,
       })
     )
     if (!result.error) {
@@ -65,7 +68,7 @@ function Staff() {
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium">Invite someone</h2>
+        <h2 className="font-medium">Send a Staff invitation</h2>
         <p className="text-sm">
           They get an email with a link that works for 7 days. Inviting and
           revoking need a sign-in from the last 10 minutes.
@@ -79,23 +82,21 @@ function Staff() {
               defaultValue="support"
               className="h-9 rounded-md border bg-transparent px-2"
             >
-              <option value="support">Support</option>
-              <option value="manager">Manager</option>
-              <option value="owner">Owner</option>
+              <StaffRoleOptions />
             </select>
           </label>
           {invite.error && <FormMessage>{invite.error}</FormMessage>}
           <Button type="submit" disabled={invite.pending}>
-            Send invitation
+            Send Staff invitation
           </Button>
         </form>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium">Pending invitations</h2>
+        <h2 className="font-medium">Pending Staff invitations</h2>
         {revoke.error && <FormMessage>{revoke.error}</FormMessage>}
         {invitations.length === 0 ? (
-          <p className="text-sm">No pending invitations.</p>
+          <p className="text-sm">No pending Staff invitations.</p>
         ) : (
           <ul className="flex flex-col divide-y text-sm">
             {invitations.map((invitation) => (

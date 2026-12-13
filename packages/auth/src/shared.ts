@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from "better-auth"
 import { createDb, schema } from "@workspace/db"
 import { createEmailSender } from "@workspace/email"
 import type { EmailEnv, EmailSender } from "@workspace/email"
+import { scopeSessionsToApp } from "./app-sessions"
 
 /** Bindings and vars each app's Worker passes to its auth factory. */
 export interface AuthEnv extends EmailEnv {
@@ -16,6 +17,8 @@ export interface AuthEnv extends EmailEnv {
 /** Overrides for tests; production uses the defaults built from env. */
 export interface AuthDeps {
   sendEmail?: EmailSender
+  /** Tests switch rate limiting off; it is always on otherwise. */
+  rateLimit?: boolean
 }
 
 export type App = "storefront" | "admin"
@@ -24,14 +27,18 @@ export type App = "storefront" | "admin"
  * Options both apps' instances share. They point at the same D1 and agree on the
  * Account schema (ADR 0004). Each factory layers its own differences on top.
  */
-export function sharedOptions(env: AuthEnv, app: App) {
+export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
   return {
     appName: "Kairo",
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.BETTER_AUTH_URL],
     // transaction: false (the default): D1 has no interactive transactions.
-    database: drizzleAdapter(createDb(env.DB), { provider: "sqlite", schema }),
+    // Each instance only sees its own app's session rows (see ./app-sessions).
+    database: scopeSessionsToApp(
+      drizzleAdapter(createDb(env.DB), { provider: "sqlite", schema }),
+      app
+    ),
     user: {
       additionalFields: {
         // null = Customer only; otherwise a Staff role (owner | manager | support).
@@ -51,11 +58,40 @@ export function sharedOptions(env: AuthEnv, app: App) {
         },
       },
     },
+    rateLimit: rateLimit(deps),
     advanced: {
       // Cloudflare puts the client IP here; Better Auth only reads x-forwarded-for by default.
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
   } satisfies BetterAuthOptions
+}
+
+const MINUTE = 60
+const tight = { window: MINUTE, max: 5 }
+
+/**
+ * Spec 0001, "Security notes". Better Auth only turns rate limiting on when
+ * NODE_ENV is "production", which nothing sets on Workers, so it is switched on
+ * here. Workers memory doesn't outlive a request, so counts live in the
+ * `rate_limit` table. Keys are client IP + path; the table is shared, so both
+ * apps draw on one budget per path (they guard the same Accounts).
+ */
+function rateLimit(deps: AuthDeps) {
+  return {
+    enabled: deps.rateLimit ?? true,
+    storage: "database",
+    // Everything else: Better Auth's defaults (100 per 10 s; tighter built-in
+    // rules for sign-up and the reset/verification emails).
+    customRules: {
+      "/sign-in/*": tight,
+      "/two-factor/*": tight,
+      "/passkey/verify-authentication": tight,
+      "/change-password": tight,
+      "/reset-password": tight,
+      "/staff/invitations/sign-up": tight,
+      // The setup wizard's own rule (5 per minute) lives in its plugin.
+    },
+  } satisfies BetterAuthOptions["rateLimit"]
 }
 
 export function emailSender(env: AuthEnv, deps: AuthDeps) {

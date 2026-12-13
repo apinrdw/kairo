@@ -7,7 +7,8 @@ import {
   Field,
   FormMessage,
 } from "@workspace/ui/components/auth-form"
-import { EnrollTotp } from "@/components/enroll-totp"
+import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
+import { EnrollSecondFactor } from "@/components/enroll-second-factor"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
 import { getSetupStage } from "@/server/staff"
@@ -43,16 +44,24 @@ function Setup() {
   const stage = Route.useLoaderData()
   const router = useRouter()
   if (stage === "enroll")
-    return <EnrollTotp onEnrolled={() => router.invalidate()} />
+    return <EnrollSecondFactor onEnrolled={() => router.invalidate()} />
   if (stage === "complete") return <Complete />
-  return <CreateAccount />
+  // A factor is enrolled but this session didn't prove it: sign in again with it.
+  if (stage === "verify") return <CreateAccount initialMode="verify" />
+  return <CreateAccount initialMode="sign-up" />
 }
 
-/** Step 1: setup token, then a new Account (or sign in to an existing one). */
-function CreateAccount() {
+/**
+ * Step 1: setup token, then a new Account (or sign in to an existing one). Also the
+ * "sign in again" step for an Account whose factor this session hasn't proved.
+ */
+function CreateAccount({ initialMode }: { initialMode: "sign-up" | "verify" }) {
   const router = useRouter()
   const { error, pending, run } = useAuthAction()
-  const [mode, setMode] = useState<"sign-up" | "sign-in" | "code">("sign-up")
+  const [mode, setMode] = useState<"sign-up" | "sign-in" | "code">(
+    initialMode === "verify" ? "sign-in" : "sign-up"
+  )
+  const passkey = usePasskeySignIn(adminAuthClient, () => router.invalidate())
   const [sentTo, setSentTo] = useState<string | null>(null)
 
   if (sentTo) {
@@ -115,8 +124,9 @@ function CreateAccount() {
     return (
       <AuthPage title="Sign in to your Account">
         <p className="text-sm">
-          An Account with this email already exists. Sign in to make it the
-          Owner.
+          {initialMode === "verify"
+            ? "Your second factor is set up. Sign in with it to continue."
+            : "An Account with this email already exists. Sign in to make it the Owner."}
         </p>
         <form className="flex flex-col gap-4" onSubmit={onSignIn}>
           <Field label="Email" name="email" type="email" autoComplete="email" />
@@ -131,6 +141,14 @@ function CreateAccount() {
             Sign in
           </Button>
         </form>
+        {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={() => void passkey.signIn(false)}
+        >
+          Sign in with a passkey
+        </Button>
       </AuthPage>
     )
   }

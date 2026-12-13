@@ -3,6 +3,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
 import { storefrontAuthClient } from "@workspace/auth/client/storefront"
 import { Button } from "@workspace/ui/components/button"
 import { AuthPage, FormMessage } from "@/components/auth-form"
+import { ChangePassword } from "@/components/change-password"
 import { googleErrorMessage } from "@/components/google-button"
 import { Passkeys } from "@/components/passkeys"
 import { getSession, getSignInMethods } from "@/server/session"
@@ -50,7 +51,7 @@ function Account() {
   }
 
   return (
-    <AuthPage title="Your account">
+    <AuthPage title="Your Account">
       <p>
         Signed in as <strong>{user.name}</strong> ({user.email})
       </p>
@@ -69,6 +70,8 @@ function Account() {
         )}
       </section>
       <Passkeys />
+      {/* Google-only Accounts have no password to change. */}
+      {methods.includes("credential") && <ChangePassword />}
       <Button variant="outline" onClick={signOut}>
         Sign out
       </Button>

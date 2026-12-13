@@ -394,12 +394,26 @@ describe("Revoking an invitation", () => {
   })
 
   it("happens when the same email is invited again", async () => {
-    const { admin, ownerCookie, invitee, token } = await pendingInvitation()
+    const { admin, ownerCookie, invitee, token, id } = await pendingInvitation()
 
     const second = await invite(admin, ownerCookie, invitee.email, "support")
 
     const first = await admin.get(`/staff/invitations/lookup?token=${token}`)
     expect(await first.json()).toMatchObject({ status: "revoked" })
+    // Still one event per send; the second names the invitation it replaced.
+    const sent = await env.DB.prepare(
+      "SELECT details FROM staff_audit_event WHERE action = 'invitation.sent' ORDER BY created_at"
+    ).all<{ details: string }>()
+    const details = sent.results.map((r) => JSON.parse(r.details))
+    expect(details).toHaveLength(2)
+    expect(details[0]).not.toHaveProperty("supersededInvitationId")
+    expect(details[1]).toMatchObject({
+      role: "support",
+      supersededInvitationId: id,
+    })
+    expect(
+      (await auditEvents()).filter((e) => e.action === "invitation.revoked")
+    ).toEqual([])
     const cookie = await newStaffSession(admin, second, invitee)
     await admin.post("/staff/invitations/accept", { token: second }, cookie)
     expect(await roleOf(invitee.email)).toBe("support")

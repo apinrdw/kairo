@@ -10,7 +10,10 @@ export function setup(origin = ORIGIN) {
   const outbox: Array<EmailMessage> = []
   const auth = createStorefrontAuth(
     { ...env, BETTER_AUTH_URL: origin },
-    { sendEmail: async (message) => void outbox.push(message) }
+    {
+      sendEmail: async (message) => void outbox.push(message),
+      rateLimit: false,
+    }
   )
   const post = (path: string, body: unknown, headers: HeadersInit = {}) =>
     auth.handler(

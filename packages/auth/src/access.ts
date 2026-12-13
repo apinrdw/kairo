@@ -15,7 +15,12 @@ const statement = {
 
 const ac = createAccessControl(statement)
 
-const roles = {
+/** Every Staff role, most powerful first. */
+export const STAFF_ROLES = ["owner", "manager", "support"] as const
+
+export type StaffRole = (typeof STAFF_ROLES)[number]
+
+const roles: Record<StaffRole, ReturnType<typeof ac.newRole>> = {
   owner: ac.newRole({
     catalog: ["read", "write"],
     order: ["read", "write"],
@@ -37,8 +42,6 @@ const roles = {
   }),
 }
 
-export type StaffRole = keyof typeof roles
-
 /** e.g. `{ staff: ["invite"] }`; every listed action must be allowed. */
 export type Permission = {
   [Resource in keyof typeof statement]?: Array<
@@ -47,7 +50,7 @@ export type Permission = {
 }
 
 export function isStaffRole(role: unknown): role is StaffRole {
-  return typeof role === "string" && Object.hasOwn(roles, role)
+  return (STAFF_ROLES as ReadonlyArray<unknown>).includes(role)
 }
 
 export function hasPermission(role: unknown, permission: Permission) {

@@ -6,6 +6,8 @@ import {
   sessionMiddleware,
 } from "better-auth/api"
 import * as z from "zod"
+import { auditStatement } from "./audit"
+import { hasFactor } from "./factor-guard"
 import { createPasswordAccount } from "./new-account"
 import { timingSafeEqual } from "node:crypto"
 
@@ -98,15 +100,17 @@ export function setupPlugin({
         async (ctx) => {
           await guard(ctx.body.setupToken)
           const { session, user } = ctx.context.session
+          // The first factor is TOTP or a passkey (spec 0001), and this session
+          // must have proved it (a passkey enrollee signs in with the passkey).
           const ready =
             (session as { app?: string }).app === "admin" &&
-            !(session as { mfaPending?: boolean }).mfaPending &&
+            (session as { mfaPending?: boolean }).mfaPending === false &&
             user.emailVerified &&
-            (user as { twoFactorEnabled?: boolean }).twoFactorEnabled
+            (await hasFactor(db, user.id))
           if (!ready) {
             throw new APIError("FORBIDDEN", {
               code: "SECOND_FACTOR_REQUIRED",
-              message: "Verify your email and enroll TOTP first.",
+              message: "Verify your email and enroll TOTP or a passkey first.",
             })
           }
           // One batch (atomic on D1): grant Owner only if still no Owner exists, and write
@@ -119,15 +123,21 @@ export function setupPlugin({
                  WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM user WHERE role = 'owner')`
               )
               .bind(user.id),
-            db
-              .prepare(
-                `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
-                 SELECT ?2, NULL, 'setup.completed', ?1, ?3, '{}'
-                 WHERE (SELECT count(*) FROM user WHERE role = 'owner') = 1
-                   AND EXISTS (SELECT 1 FROM user WHERE id = ?1 AND role = 'owner')
-                   AND NOT EXISTS (SELECT 1 FROM staff_audit_event WHERE action = 'setup.completed')`
-              )
-              .bind(user.id, crypto.randomUUID(), user.email),
+            auditStatement(
+              db,
+              {
+                action: "setup.completed",
+                actorUserId: null,
+                subjectUserId: user.id,
+                subjectEmail: user.email,
+                details: {},
+              },
+              {
+                when: `(SELECT count(*) FROM user WHERE role = 'owner') = 1
+                  AND EXISTS (SELECT 1 FROM user WHERE id = ?4 AND role = 'owner')
+                  AND NOT EXISTS (SELECT 1 FROM staff_audit_event WHERE action = 'setup.completed')`,
+              }
+            ),
           ])
           if (grant.meta.changes !== 1) throw new APIError("NOT_FOUND")
           return ctx.json({ role: "owner" })

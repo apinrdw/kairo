@@ -17,7 +17,7 @@ function SignUp() {
       <AuthPage title="Check your email">
         <p>
           We sent a verification link to <strong>{sentTo}</strong>. Open it to
-          finish creating your account.
+          finish creating your Account.
         </p>
       </AuthPage>
     )
@@ -41,7 +41,7 @@ function SignUp() {
   }
 
   return (
-    <AuthPage title="Create your account">
+    <AuthPage title="Create your Account">
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
         <Field label="Name" name="name" autoComplete="name" />
         <Field label="Email" name="email" type="email" autoComplete="email" />
@@ -54,12 +54,12 @@ function SignUp() {
         />
         {error && <FormMessage>{error}</FormMessage>}
         <Button type="submit" disabled={pending}>
-          Create account
+          Create Account
         </Button>
       </form>
       <GoogleButton label="Sign up with Google" />
       <p className="text-sm">
-        Already have an account? <Link to="/sign-in">Sign in</Link>
+        Already have an Account? <Link to="/sign-in">Sign in</Link>
       </p>
     </AuthPage>
   )

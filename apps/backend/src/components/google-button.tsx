@@ -40,9 +40,9 @@ export function GoogleButton({
 
 const GOOGLE_ERRORS: Record<string, string> = {
   signup_disabled:
-    "No Kairo Admin account uses that Google email. Ask an Owner for an invitation.",
+    "No Kairo Admin Account uses that Google email. Ask an Owner for a Staff invitation.",
   account_not_linked:
-    "Verify your account's email first, then sign in with Google.",
+    "Verify your Account's email first, then sign in with Google.",
   unable_to_link_account:
     "Google hasn't verified that account's email, so it can't be used here.",
 }

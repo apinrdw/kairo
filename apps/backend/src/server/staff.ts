@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers"
+import { notFound } from "@tanstack/react-router"
 import { createMiddleware, createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
 import {
   enrollmentNeeded,
+  hasFactor,
   hasOwner,
   hasPermission,
   staffAccess,
@@ -73,24 +75,23 @@ export const getEnrollment = createServerFn({ method: "GET" }).handler(() =>
   enrollmentNeeded(getAuth(), env.DB, headers())
 )
 
-/** Ends the Admin session (used when an Account without a Staff role signs in). */
-export const signOutOfAdmin = createServerFn({ method: "POST" }).handler(
-  async () => {
-    await getAuth().api.signOut({ headers: headers() })
-  }
-)
-
 /**
  * Where the signed-in person stands in the setup wizard. Only answers while no Owner
- * exists (the /setup route 404s otherwise), and returns only booleans.
+ * exists (the /setup route 404s otherwise), and returns only the stage:
+ * - account: no Admin session yet
+ * - enroll: signed in, no second factor enrolled
+ * - verify: a factor is enrolled, but this session didn't prove it (e.g. a passkey
+ *   was just added, or the email link signed them in): sign in again with it
+ * - complete: this session proved a second factor
  */
 export const getSetupStage = createServerFn({ method: "GET" }).handler(
   async () => {
-    if (await hasOwner(env.DB)) throw new Error("Setup is complete")
+    if (await hasOwner(env.DB)) throw notFound()
     const found = await getAuth().api.getSession({ headers: headers() })
     if (!found || found.session.app !== "admin") return "account" as const
-    return found.user.twoFactorEnabled
-      ? ("complete" as const)
+    if (found.session.mfaPending === false) return "complete" as const
+    return (await hasFactor(env.DB, found.user.id))
+      ? ("verify" as const)
       : ("enroll" as const)
   }
 )

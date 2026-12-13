@@ -2,6 +2,67 @@
 export type Json =
   string | number | boolean | null | Array<Json> | { [key: string]: Json }
 
+/** Every action the Admin records (spec 0001, "Audit log"). */
+export type AuditAction =
+  | "setup.completed"
+  | "invitation.sent"
+  | "invitation.accepted"
+  | "invitation.revoked"
+  | "role.changed"
+  | "staff.removed"
+  | "factors.reset"
+
+export interface NewAuditEvent {
+  /** Pass one when later statements must refer to the event; random otherwise. */
+  id?: string
+  action: AuditAction
+  /** null = the setup wizard. */
+  actorUserId: string | null
+  subjectUserId: string | null
+  /** Always filled: the only record of who was affected once the Account is gone. */
+  subjectEmail: string
+  details: { [key: string]: Json }
+}
+
+/**
+ * The one way to write `staff_audit_event`: a statement for a D1 batch, so the
+ * event commits together with the change it records.
+ *
+ * - `when`: SQL condition the insert runs under, e.g. `changes() = 1` (only if the
+ *   statement before it changed a row). It may refer to the event's own values:
+ *   ?1 id, ?2 actor, ?3 action, ?4 subject user id, ?5 subject email.
+ * - `computedDetails`: details only SQL can know at batch time, as key → SQL
+ *   expression; a NULL result leaves the key out.
+ */
+export function auditStatement(
+  db: D1Database,
+  event: NewAuditEvent,
+  {
+    when = "1",
+    computedDetails = {},
+  }: { when?: string; computedDetails?: Record<string, string> } = {}
+) {
+  const pairs = Object.entries(computedDetails).map(
+    ([key, sql]) => `'${key.replaceAll("'", "''")}', (${sql})`
+  )
+  const details = pairs.length
+    ? `json_patch(?6, json_object(${pairs.join(", ")}))`
+    : "?6"
+  return db
+    .prepare(
+      `INSERT INTO staff_audit_event (id, actor_user_id, action, subject_user_id, subject_email, details)
+       SELECT ?1, ?2, ?3, ?4, ?5, ${details} WHERE ${when}`
+    )
+    .bind(
+      event.id ?? crypto.randomUUID(),
+      event.actorUserId,
+      event.action,
+      event.subjectUserId,
+      event.subjectEmail,
+      JSON.stringify(event.details)
+    )
+}
+
 /** Someone named in an audit event. Name is null once the Account is gone. */
 export type AuditPerson = { name: string | null; email: string | null }
 

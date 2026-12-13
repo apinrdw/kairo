@@ -8,7 +8,7 @@ function Home() {
       <h1 className="text-2xl font-medium">Kairo Storefront</h1>
       <nav className="flex gap-4 text-sm">
         <Link to="/sign-in">Sign in</Link>
-        <Link to="/sign-up">Create account</Link>
+        <Link to="/sign-up">Create Account</Link>
         <Link to="/account">Account</Link>
       </nav>
     </main>

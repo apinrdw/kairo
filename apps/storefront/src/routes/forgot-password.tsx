@@ -34,7 +34,7 @@ function ForgotPassword() {
     return (
       <AuthPage title="Check your email">
         <p className="text-sm">
-          If {sentTo} has a Kairo account, we've sent it a link to reset the
+          If {sentTo} has a Kairo Account, we've sent it a link to reset the
           password. The link works for an hour.
         </p>
         <p className="text-sm">
