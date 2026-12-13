@@ -7,4 +7,5 @@ node_modules/
 .vinxi/
 coverage/
 pnpm-lock.yaml
-.pnpm-store/**/routeTree.gen.ts
+.pnpm-store/
+**/routeTree.gen.ts
