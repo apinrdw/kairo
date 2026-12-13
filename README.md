@@ -29,6 +29,10 @@ npm run lint
 npm run build
 ```
 
+## Deployment
+
+Both apps deploy to Cloudflare Workers through Workers Builds: `staging` goes to the staging Workers and `main` to production. See [`docs/deployment.md`](docs/deployment.md).
+
 ## Adding components
 
 Run `shadcn add` from the repo root and point it at either app:
