@@ -40,7 +40,7 @@ const SECOND_FACTOR_PATHS = new Set([
  * passkey alone, the setup wizard. Staff access itself is checked by `staffAccess` (./staff).
  */
 export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
-  const shared = sharedOptions(env, "admin")
+  const shared = sharedOptions(env, "admin", deps)
   const sendEmail = emailSender(env, deps)
   return betterAuth({
     ...shared,
