@@ -59,9 +59,9 @@ To give the Storefront its first secret, copy the Admin's setup: a `secrets.env`
 infisical run --env=staging --path=/backend -- npm run seed:staff -- --env staging
 ```
 
-`--env staging` uses the `staging` env in `packages/catalog/wrangler.jsonc`, which binds the remote `kairo-staging` D1. A `production` env is added there with #32.
+`--env staging` writes to the D1 whose id `packages/catalog/cloudflare-bindings.ts` pins for staging. It goes through `cf d1 raw` with your `cf auth login`, so no Wrangler login is needed. `--env production` works once #32 sets the production database id.
 
-`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the staff seed script use it. The apps never read it.
+`packages/catalog/wrangler.jsonc` is the only Wrangler config left. It isn't a deployed Worker: the catalog tests, `npm run db:migrate:local` and the local staff seed use it. The apps never read it.
 
 ## Release flow
 

@@ -7,7 +7,7 @@
 // any that don't exist yet. Preview deploys don't resolve a D1 binding by name,
 // so a mode with Previews (staging) must also pin its database id.
 
-const resources = {
+export const catalogResources = {
   production: {
     database: "kairo",
     // Set once the production database exists (#32).
@@ -27,7 +27,8 @@ const resources = {
 const LOCAL_D1_ID = "00000000-0000-4000-8000-00000000d1d1"
 
 export function catalogBindings(mode: string | undefined) {
-  const deployed = mode === "staging" ? resources.staging : resources.production
+  const deployed =
+    mode === "staging" ? catalogResources.staging : catalogResources.production
   return {
     DB:
       mode === "development"
