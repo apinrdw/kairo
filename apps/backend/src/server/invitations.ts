@@ -1,14 +1,6 @@
-import { env } from "cloudflare:workers"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
-import { listPendingInvitations } from "@workspace/auth/staff"
 import { getAuth } from "./auth"
-import { requireStaff } from "./staff"
-
-/** Pending Staff invitations for the Staff page. Owners only (`staff: read`). */
-export const getPendingInvitations = createServerFn({ method: "GET" })
-  .middleware([requireStaff({ staff: ["read"] })])
-  .handler(() => listPendingInvitations(env.DB))
 
 /**
  * What the /invitations/<token> page shows, and the invitee's next step:

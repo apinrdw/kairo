@@ -22,6 +22,13 @@
       "when": 1797129261943,
       "tag": "0002_staff_invitation",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797130471884,
+      "tag": "0003_admin_signed_in_at",
+      "breakpoints": true
     }
   ]
 }

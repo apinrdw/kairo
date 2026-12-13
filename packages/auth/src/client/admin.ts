@@ -8,6 +8,7 @@ import type { BetterAuthClientPlugin } from "better-auth/client"
 import type { AdminAuth } from "../admin"
 import type { invitationsPlugin } from "../invitations"
 import type { setupPlugin } from "../setup"
+import type { staffMembersPlugin } from "../staff-members"
 
 const setupClient = () =>
   ({
@@ -21,6 +22,12 @@ const invitationsClient = () =>
     $InferServerPlugin: {} as ReturnType<typeof invitationsPlugin>,
   }) satisfies BetterAuthClientPlugin
 
+const staffMembersClient = () =>
+  ({
+    id: "kairo-staff-members",
+    $InferServerPlugin: {} as ReturnType<typeof staffMembersPlugin>,
+  }) satisfies BetterAuthClientPlugin
+
 /** Browser client for the Admin's /api/auth endpoint (same origin). */
 export const adminAuthClient = createAuthClient({
   plugins: [
@@ -29,5 +36,6 @@ export const adminAuthClient = createAuthClient({
     passkeyClient(),
     setupClient(),
     invitationsClient(),
+    staffMembersClient(),
   ],
 })
