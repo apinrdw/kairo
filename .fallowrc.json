@@ -18,11 +18,15 @@
     "css-broken-reference": "error"
   },
   "duplicates": {
-    "ignore": ["**/routeTree.gen.ts"]
+    "ignore": [
+      "**/routeTree.gen.ts",
+      "**/worker-configuration.d.ts",
+      "packages/db/src/schema.ts"
+    ]
   },
   "overrides": [
     {
-      "files": ["**/routeTree.gen.ts"],
+      "files": ["**/routeTree.gen.ts", "**/worker-configuration.d.ts"],
       "rules": {
         "added-suppression": "off"
       }

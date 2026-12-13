@@ -9,7 +9,10 @@
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "fallow": "fallow",
-    "fallow:audit": "fallow audit"
+    "fallow:audit": "fallow audit",
+    "test": "turbo test",
+    "db:generate": "npm run generate -w @workspace/db --",
+    "db:migrate:local": "npm run db:migrate:local -w storefront"
   },
   "devDependencies": {
     "fallow": "^3.57.0",
