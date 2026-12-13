@@ -22,3 +22,13 @@ export const renameCategory = createServerFn({ method: "POST" })
 export const deleteCategory = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(({ context, data }) => context.catalog.deleteCategory(data))
+
+export const listProductCategories = createServerFn({ method: "GET" })
+  .validator(z.object({ productId: z.string() }))
+  .handler(({ context, data }) => context.catalog.listProductCategories(data))
+
+export const setProductCategories = createServerFn({ method: "POST" })
+  .validator(
+    z.object({ productId: z.string(), categoryIds: z.array(z.string()) })
+  )
+  .handler(({ context, data }) => context.catalog.setProductCategories(data))

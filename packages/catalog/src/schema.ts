@@ -126,3 +126,20 @@ export const variantOptionValues = sqliteTable(
     index("variant_option_values_value").on(table.optionValueId),
   ]
 )
+
+/** Product <-> Category, many-to-many. */
+export const productCategories = sqliteTable(
+  "product_categories",
+  {
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    categoryId: text()
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.productId, table.categoryId] }),
+    index("product_categories_category_id").on(table.categoryId),
+  ]
+)

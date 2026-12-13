@@ -257,7 +257,7 @@ const slugTaken = (slug: string) =>
     message: `A Product with the slug "${slug}" already exists.`,
   })
 
-const productNotFound = (id: string) =>
+export const productNotFound = (id: string) =>
   fail({
     code: "product-not-found",
     id,
