@@ -1,3 +1,5 @@
+import type { ProductStatus } from "./schema"
+
 /**
  * Every catalog command returns a Result instead of throwing for rule
  * violations. Results are plain JSON, so a server function can return one
@@ -15,6 +17,13 @@ export type DomainError =
   | { code: "product-slug-taken"; slug: string; message: string }
   | { code: "product-not-found"; id: string; message: string }
   | { code: "variant-not-found"; id: string; message: string }
+  | {
+      code: "invalid-status-change"
+      from: ProductStatus
+      to: ProductStatus
+      message: string
+    }
+  | { code: "product-not-publishable"; id: string; message: string }
   | { code: "invalid-price"; message: string }
   | { code: "compare-at-price-not-higher"; message: string }
   | { code: "stock-required"; message: string }

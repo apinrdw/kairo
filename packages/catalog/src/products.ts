@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, ne, notExists, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm"
 import { fail, ok } from "./result"
 import { alias } from "drizzle-orm/sqlite-core"
 import { products, variants } from "./schema"
@@ -6,9 +17,9 @@ import { slugify } from "./slug"
 import { findVariants } from "./variants"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
+import type { ProductStatus } from "./schema"
 import type { Variant } from "./variants"
 
-export type ProductStatus = (typeof products.$inferSelect)["status"]
 
 export type Product = {
   id: string
@@ -38,6 +49,17 @@ const productColumns = {
 }
 
 export function productCommands(db: CatalogDb) {
+  const buyableVariant = db
+    .select({ id: variants.id })
+    .from(variants)
+    .where(
+      and(
+        eq(variants.productId, products.id),
+        eq(variants.available, true),
+        isNotNull(variants.price)
+      )
+    )
+
   async function findProduct(id: string): Promise<Product | undefined> {
     const [product] = await db
       .select(productColumns)
@@ -118,6 +140,56 @@ export function productCommands(db: CatalogDb) {
         : productNotFound(input.id)
     },
 
+    /**
+     * Staff: move a Product between Draft, Published and Archived.
+     * Publishing needs at least one available Variant with a price, and
+     * records when the Product was published.
+     */
+    async changeProductStatus(input: {
+      id: string
+      status: ProductStatus
+    }): Promise<Result<Product>> {
+      const to = input.status
+      const from = allowedFrom[to]
+      const now = new Date()
+
+      // Both rules sit inside the statement (ADR 0002): the current status
+      // must allow the move, and publishing needs a buyable Variant.
+      const [changed] = await db
+        .update(products)
+        .set({
+          status: to,
+          updatedAt: now,
+          ...(to === "published" && { publishedAt: now }),
+        })
+        .where(
+          and(
+            eq(products.id, input.id),
+            inArray(products.status, from),
+            to === "published" ? exists(buyableVariant) : undefined
+          )
+        )
+        .returning(productColumns)
+      if (changed) return ok(changed)
+
+      const product = await findProduct(input.id)
+      if (!product) return productNotFound(input.id)
+      if (!from.includes(product.status)) {
+        return fail({
+          code: "invalid-status-change",
+          from: product.status,
+          to,
+          message: `A ${product.status} Product can't be moved to ${to}.`,
+        })
+      }
+      return fail({
+        code: "product-not-publishable",
+        id: input.id,
+        message:
+          "Give the Product at least one available Variant with a price before publishing it.",
+      })
+    },
+
     /** Admin: one Product with its Variants. */
     async getProduct(input: { id: string }): Promise<Result<ProductDetail>> {
       const product = await findProduct(input.id)
@@ -136,6 +208,13 @@ export function productCommands(db: CatalogDb) {
         .orderBy(desc(products.updatedAt), asc(products.name))
     },
   }
+}
+
+/** The statuses a Product may move to each status from. */
+const allowedFrom: Record<ProductStatus, ProductStatus[]> = {
+  published: ["draft"],
+  archived: ["published"],
+  draft: ["published", "archived"],
 }
 
 function productDetails(

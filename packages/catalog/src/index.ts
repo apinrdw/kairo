@@ -4,7 +4,8 @@ import { productCommands } from "./products"
 import { variantCommands } from "./variants"
 
 export type { Category } from "./categories"
-export type { Product, ProductDetail, ProductStatus } from "./products"
+export type { Product, ProductDetail } from "./products"
+export type { ProductStatus } from "./schema"
 export type { Fulfilment, Variant, VariantPricing } from "./variants"
 export type { DomainError, Result } from "./result"
 

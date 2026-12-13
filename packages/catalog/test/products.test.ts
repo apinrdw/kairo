@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 import { createCatalog } from "../src/index"
+import type { ProductStatus } from "../src/index"
 
 const catalog = () => createCatalog(env.DB)
 
@@ -270,6 +271,111 @@ describe("Setting a Variant's price, fulfilment and Stock", () => {
     })
   })
 })
+
+describe("Product status changes", () => {
+  it("refuses to publish a Product with no priced Variant", async () => {
+    const shirt = await createOrFail({ name: "Linen Shirt" })
+
+    const published = await changeStatus(shirt.id, "published")
+
+    expect(published).toMatchObject({
+      ok: false,
+      error: { code: "product-not-publishable", id: shirt.id },
+    })
+    expect(await catalog().getProduct({ id: shirt.id })).toMatchObject({
+      ok: true,
+      value: { status: "draft", publishedAt: null },
+    })
+  })
+
+  it("another Product's priced Variant doesn't make this one publishable", async () => {
+    await pricedDraft("Priced Shirt")
+    const unpriced = await createOrFail({ name: "Unpriced Shirt" })
+
+    expect(await changeStatus(unpriced.id, "published")).toMatchObject({
+      ok: false,
+      error: { code: "product-not-publishable" },
+    })
+  })
+
+  it("publishes a Draft whose Variant has a price and records when", async () => {
+    const before = Date.now()
+    const shirt = await pricedDraft()
+
+    const published = await changeStatus(shirt.id, "published")
+
+    if (!published.ok) throw new Error(published.error.message)
+    expect(published.value.status).toBe("published")
+    expect(published.value.publishedAt?.getTime()).toBeGreaterThanOrEqual(
+      before
+    )
+    expect(await catalog().listProducts({ status: "published" })).toHaveLength(
+      1
+    )
+  })
+
+  it("archives a Published Product and moves it back to Draft", async () => {
+    const shirt = await pricedDraft()
+    await changeStatus(shirt.id, "published")
+
+    expect(await changeStatus(shirt.id, "archived")).toMatchObject({
+      ok: true,
+      value: { status: "archived" },
+    })
+    expect(await changeStatus(shirt.id, "draft")).toMatchObject({
+      ok: true,
+      value: { status: "draft" },
+    })
+  })
+
+  it("moves a Published Product back to Draft", async () => {
+    const shirt = await pricedDraft()
+    await changeStatus(shirt.id, "published")
+
+    expect(await changeStatus(shirt.id, "draft")).toMatchObject({
+      ok: true,
+      value: { status: "draft" },
+    })
+  })
+
+  it.each([
+    ["draft", "archived"],
+    ["draft", "draft"],
+    ["archived", "published"],
+    ["archived", "archived"],
+    ["published", "published"],
+  ] as const)("refuses %s -> %s", async (from, to) => {
+    const shirt = await pricedDraft()
+    if (from !== "draft") await changeStatus(shirt.id, "published")
+    if (from === "archived") await changeStatus(shirt.id, "archived")
+
+    const changed = await changeStatus(shirt.id, to)
+
+    expect(changed).toMatchObject({
+      ok: false,
+      error: { code: "invalid-status-change", from, to },
+    })
+  })
+
+  it("returns not-found for a Product that doesn't exist", async () => {
+    expect(await changeStatus("missing", "published")).toMatchObject({
+      ok: false,
+      error: { code: "product-not-found", id: "missing" },
+    })
+  })
+})
+
+const changeStatus = (id: string, status: ProductStatus) =>
+  catalog().changeProductStatus({ id, status })
+
+async function pricedDraft(name = "Linen Shirt") {
+  const product = await createOrFail({ name })
+  const [variant] = product.variants
+  if (!variant) throw new Error("A new Product has no Variant")
+  const priced = await catalog().updateVariant(physical(variant.id))
+  if (!priced.ok) throw new Error(priced.error.message)
+  return product
+}
 
 const physical = (id: string) => ({
   id,

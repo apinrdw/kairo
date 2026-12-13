@@ -13,8 +13,9 @@ export const categories = sqliteTable("categories", {
   name: text().notNull(),
 })
 
-export const productStatuses = ["draft", "published", "archived"] as const
-export const fulfilments = ["physical", "digital"] as const
+const productStatuses = ["draft", "published", "archived"] as const
+const fulfilments = ["physical", "digital"] as const
+export type ProductStatus = (typeof productStatuses)[number]
 
 export const products = sqliteTable(
   "products",
