@@ -10,7 +10,7 @@
     "preview": "vite preview --port 3000",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run cf-typegen && tsc --noEmit",
     "cf-typegen": "wrangler types --include-runtime=false"
   },
   "dependencies": {
