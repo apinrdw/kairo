@@ -10,10 +10,13 @@
     "preview": "vite preview --port 3000",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit",
-    "cf-typegen": "wrangler types --include-runtime=false",
-    "deploy": "npm run build && wrangler deploy",
-    "db:migrate:local": "wrangler d1 migrations apply kairo --local --persist-to ../../.wrangler/state"
+    "typecheck": "npm run cf-typegen && tsc --noEmit",
+    "cf-typegen": "cf workers types",
+    "build:staging": "vite build --mode staging",
+    "build:preview": "CLOUDFLARE_PREVIEW_BUILD=true vite build --mode staging",
+    "deploy": "cf deploy --prebuilt",
+    "deploy:staging": "cf deploy --prebuilt --mode staging",
+    "deploy:preview": "cf previews deploy --prebuilt --mode staging"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4",
@@ -22,6 +25,7 @@
     "@tanstack/react-router-devtools": "^1.167.5",
     "@tanstack/react-start": "^1.170.1",
     "@workspace/auth": "*",
+    "@workspace/catalog": "*",
     "@workspace/ui": "*",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
@@ -29,7 +33,7 @@
     "tailwindcss": "^4"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^5.20261210.1",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-config": "^0.5.0",
@@ -38,9 +42,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
+    "cf": "1.1.0",
     "eslint": "^10",
     "typescript": "^6.0.2",
-    "vite": "^8",
-    "wrangler": "^4.173.1"
+    "vite": "^8"
   }
 }

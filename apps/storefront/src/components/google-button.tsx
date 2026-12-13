@@ -21,7 +21,12 @@ export function GoogleButton({ label }: { label: string }) {
   }
 
   return (
-    <Button type="button" variant="outline" disabled={pending} onClick={onClick}>
+    <Button
+      type="button"
+      variant="outline"
+      disabled={pending}
+      onClick={onClick}
+    >
       {label}
     </Button>
   )

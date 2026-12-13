@@ -8,11 +8,11 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "db:migrate:local": "turbo db:migrate:local",
     "fallow": "fallow",
     "fallow:audit": "fallow audit",
-    "test": "turbo test",
-    "db:generate": "npm run generate -w @workspace/db --",
-    "db:migrate:local": "npm run db:migrate:local -w storefront"
+    "db:generate": "npm run db:generate -w @workspace/catalog --"
   },
   "devDependencies": {
     "fallow": "^3.57.0",

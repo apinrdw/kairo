@@ -1,6 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": ["src/index.{ts,tsx,js,jsx}", "src/main.{ts,tsx,js,jsx}"],
+  "entry": [
+    "src/index.{ts,tsx,js,jsx}",
+    "src/main.{ts,tsx,js,jsx}",
+    "apps/*/cloudflare.config.ts"
+  ],
   "workspaces": {
     "patterns": ["apps/*", "packages/*"]
   },
@@ -18,11 +22,7 @@
     "css-broken-reference": "error"
   },
   "duplicates": {
-    "ignore": [
-      "**/routeTree.gen.ts",
-      "**/worker-configuration.d.ts",
-      "packages/db/src/schema.ts"
-    ]
+    "ignore": ["**/routeTree.gen.ts", "packages/catalog/src/auth/schema.ts"]
   },
   "overrides": [
     {

@@ -25,20 +25,24 @@ function Home() {
         Signed in as <strong>{staff.name}</strong> ({staff.email}),{" "}
         <span className="capitalize">{staff.role}</span>
       </p>
-      {(staff.canReadAudit || staff.canManageStaff) && (
-        <nav className="flex gap-4 text-sm">
-          {staff.canManageStaff && (
-            <Link to="/staff" className="underline">
-              Staff
-            </Link>
-          )}
-          {staff.canReadAudit && (
-            <Link to="/audit" className="underline">
-              Audit log
-            </Link>
-          )}
-        </nav>
-      )}
+      <nav className="flex gap-4 text-sm">
+        <Link to="/products" className="underline">
+          Products
+        </Link>
+        <Link to="/categories" className="underline">
+          Categories
+        </Link>
+        {staff.canManageStaff && (
+          <Link to="/staff" className="underline">
+            Staff
+          </Link>
+        )}
+        {staff.canReadAudit && (
+          <Link to="/audit" className="underline">
+            Audit log
+          </Link>
+        )}
+      </nav>
       <Passkeys
         client={adminAuthClient}
         description="Sign in to the Admin with your fingerprint, face or screen lock, with no code. Admin passkeys are separate from Storefront ones. Adding one needs a sign-in from the last 10 minutes."

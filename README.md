@@ -4,20 +4,20 @@ Kairo is an ecommerce website. This repo is a TanStack Start monorepo using npm 
 
 ## Layout
 
-| Folder            | Package            | What it is                                               | Dev port |
-| ----------------- | ------------------ | -------------------------------------------------------- | -------- |
-| `apps/storefront` | `storefront`       | The **Storefront**: the customer-facing shop             | 3000     |
-| `apps/backend`    | `backend`          | The **Admin**: the staff-only back-office                | 3001     |
-| `packages/ui`     | `@workspace/ui`    | Shared components and theme used by both apps            | n/a      |
-| `packages/db`     | `@workspace/db`    | Drizzle schema and migrations for the shared D1 database | n/a      |
-| `packages/auth`   | `@workspace/auth`  | Shared Better Auth config and each app's auth factory    | n/a      |
-| `packages/email`  | `@workspace/email` | Email sender and templates                               | n/a      |
+| Folder             | Package              | What it is                                               | Dev port |
+| ------------------ | -------------------- | -------------------------------------------------------- | -------- |
+| `apps/storefront`  | `storefront`         | The **Storefront**: the customer-facing shop             | 3000     |
+| `apps/backend`     | `backend`            | The **Admin**: the staff-only back-office                | 3001     |
+| `packages/ui`      | `@workspace/ui`      | Shared components and theme used by both apps            | n/a      |
+| `packages/catalog` | `@workspace/catalog` | Catalog rules, Drizzle schema and the D1 migration chain | n/a      |
+| `packages/auth`    | `@workspace/auth`    | Shared Better Auth config and each app's auth factory    | n/a      |
+| `packages/email`   | `@workspace/email`   | Email sender and templates                               | n/a      |
 
 The folder name `backend` refers to the Admin app, not to an API server. See [`GLOSSARY.md`](GLOSSARY.md) for the domain terms and [ADR 0001](docs/adr/0001-admin-as-separate-app.md) for why the Admin is a separate app.
 
 ## Getting started
 
-Both apps run as Cloudflare Workers (Cloudflare Vite plugin, one `wrangler.jsonc` per app) and bind the same D1 database. Locally they share one D1 state folder, `.wrangler/state` at the repo root.
+Both apps run as Cloudflare Workers (Cloudflare Vite plugin v2, one `cloudflare.config.ts` per app) and bind the same D1 database. Locally they share one D1 state folder, `.wrangler/state` at the repo root.
 
 ```bash
 npm install
@@ -29,20 +29,24 @@ npm run dev -w storefront   # start only the Storefront
 npm run dev -w backend      # start only the Admin
 ```
 
-With `EMAIL_DEV_CONSOLE=1` in `.dev.vars`, emails (such as the verification link) are printed to the dev server's console instead of being sent.
+With `EMAIL_DEV_CONSOLE=1` in `.dev.vars`, emails (such as the verification link or a Staff invitation) are printed to the dev server's console instead of being sent.
 
-"Sign in with Google" needs a Google OAuth client in `apps/storefront/.dev.vars` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). See [docs/google-oauth.md](docs/google-oauth.md) for how to create one. Everything else works without it.
+"Sign in with Google" needs a Google OAuth client in each app's `.dev.vars` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). See [docs/google-oauth.md](docs/google-oauth.md) for how to create one. Everything else works without it.
+
+The first time you open the Admin, its setup wizard creates the first Owner. It asks for `ADMIN_SETUP_TOKEN` from `apps/backend/.dev.vars`. After that, Owners add Staff members with Staff invitations from the Staff page.
+
+A deployed app needs its Worker secrets, set with `npx cf workers secrets` or in the dashboard: `BETTER_AUTH_SECRET` (the same value on all four Workers), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, plus `ADMIN_SETUP_TOKEN` on `backend` and `backend-staging`. `BETTER_AUTH_URL`, `EMAIL_FROM` and the `EMAIL` binding are set per mode in each app's `cloudflare.config.ts`.
 
 ## Database changes
 
-Edit `packages/db/src/schema.ts`, then generate a migration and apply it:
+The whole D1 database has one migration chain, in `packages/catalog/migrations`. Edit `packages/catalog/src/schema.ts` (catalog) or `packages/catalog/src/auth/schema.ts` (Accounts and Staff), then generate a migration and apply it:
 
 ```bash
 npm run db:generate -- --name <what-changed>
 npm run db:migrate:local
 ```
 
-After changing a `wrangler.jsonc`, regenerate its binding types with `npm run cf-typegen -w <app>`.
+Never edit a migration that has been applied. After changing a `cloudflare.config.ts`, regenerate its binding types with `npm run cf-typegen -w <app>`.
 
 ## Checks and builds
 
@@ -50,8 +54,12 @@ After changing a `wrangler.jsonc`, regenerate its binding types with `npm run cf
 npm run typecheck
 npm run lint
 npm run build
-npm test             # auth integration tests in the Workers runtime against a local D1
+npm test             # catalog, auth and email tests in the Workers runtime against a local D1
 ```
+
+## Deployment
+
+Both apps deploy to Cloudflare Workers through Workers Builds: `staging` goes to the staging Workers and `main` to production. See [`docs/deployment.md`](docs/deployment.md).
 
 ## Adding components
 

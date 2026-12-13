@@ -1,5 +1,5 @@
 // Test-only Worker config: vitest runs the auth tests inside workerd against a local D1
-// that gets the real migrations from packages/db applied (see test/apply-migrations.ts).
+// that gets the real migrations from packages/catalog applied (see test/apply-migrations.ts).
 {
   "name": "auth-tests",
   "compatibility_date": "2026-12-01",
@@ -9,7 +9,7 @@
       "binding": "DB",
       "database_name": "kairo",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "../db/migrations",
+      "migrations_dir": "../catalog/migrations",
     },
   ],
   "vars": {

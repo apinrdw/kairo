@@ -5,9 +5,12 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => {
-      const migrations = await readD1Migrations(
-        path.join(import.meta.dirname, "../db/migrations")
-      )
+      // The database's one migration chain lives in @workspace/catalog.
+      const migrations = await readD1Migrations({
+        projectPath: path.join(import.meta.dirname, "../catalog"),
+        migrationsDir: "migrations",
+        migrationsPattern: "migrations/*/migration.sql",
+      })
       return {
         wrangler: { configPath: "./wrangler.test.jsonc" },
         remoteBindings: false,

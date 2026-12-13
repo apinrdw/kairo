@@ -1,1 +1,0 @@
-ALTER TABLE `user` ADD `admin_signed_in_at` integer;

@@ -15,12 +15,13 @@
     "./staff": "./src/staff.ts",
     "./access": "./src/access.ts",
     "./client/storefront": "./src/client/storefront.ts",
-    "./client/admin": "./src/client/admin.ts"
+    "./client/admin": "./src/client/admin.ts",
+    "./catalog": "./src/staff-catalog.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/passkey": "^1.7.30",
-    "@workspace/db": "*",
+    "@workspace/catalog": "*",
     "@workspace/email": "*",
     "better-auth": "^1.7.30",
     "zod": "^4.6.7"

@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import type { BetterAuthOptions } from "better-auth"
-import { createDb, schema } from "@workspace/db"
+import { authSchema, connect } from "@workspace/catalog/auth"
 import { createEmailSender } from "@workspace/email"
 import type { EmailEnv, EmailSender } from "@workspace/email"
 import { scopeSessionsToApp } from "./app-sessions"
@@ -36,7 +36,10 @@ export function sharedOptions(env: AuthEnv, app: App, deps: AuthDeps = {}) {
     // transaction: false (the default): D1 has no interactive transactions.
     // Each instance only sees its own app's session rows (see ./app-sessions).
     database: scopeSessionsToApp(
-      drizzleAdapter(createDb(env.DB), { provider: "sqlite", schema }),
+      drizzleAdapter(connect(env.DB), {
+        provider: "sqlite",
+        schema: authSchema,
+      }),
       app
     ),
     user: {
