@@ -1,0 +1,23 @@
+import { createAuthClient } from "better-auth/react"
+import {
+  inferAdditionalFields,
+  twoFactorClient,
+} from "better-auth/client/plugins"
+import type { BetterAuthClientPlugin } from "better-auth/client"
+import type { AdminAuth } from "../admin"
+import type { setupPlugin } from "../setup"
+
+const setupClient = () =>
+  ({
+    id: "kairo-setup",
+    $InferServerPlugin: {} as ReturnType<typeof setupPlugin>,
+  }) satisfies BetterAuthClientPlugin
+
+/** Browser client for the Admin's /api/auth endpoint (same origin). */
+export const adminAuthClient = createAuthClient({
+  plugins: [
+    inferAdditionalFields<AdminAuth>(),
+    twoFactorClient(),
+    setupClient(),
+  ],
+})
