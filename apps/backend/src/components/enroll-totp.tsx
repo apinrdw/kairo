@@ -11,14 +11,16 @@ import { TotpCodeForm } from "./totp-code-form"
 import { useAuthAction } from "./use-auth-action"
 
 /**
- * Enrolls TOTP for the signed-in Account (setup wizard, Staff invitations): password,
- * then the QR code and backup codes, then a code to confirm. Every Staff role sees
- * the backup codes before confirming.
+ * Enrolls TOTP for the signed-in Account (setup wizard, Staff invitations): password
+ * (skipped for an Account without one, e.g. Google only), then the QR code and backup
+ * codes, then a code to confirm. Every Staff role sees the backup codes first.
  */
 export function EnrollTotp({
   onEnrolled,
+  hasPassword = true,
 }: {
   onEnrolled: () => Promise<void>
+  hasPassword?: boolean
 }) {
   const { error, pending, run } = useAuthAction()
   const [secret, setSecret] = useState<{
@@ -29,10 +31,11 @@ export function EnrollTotp({
   async function onPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    const password = form.get("password")
     const result = await run(() =>
-      adminAuthClient.twoFactor.enable({
-        password: String(form.get("password")),
-      })
+      adminAuthClient.twoFactor.enable(
+        password === null ? {} : { password: String(password) }
+      )
     )
     if (result.data && "totpURI" in result.data && result.data.totpURI) {
       setSecret({
@@ -47,15 +50,17 @@ export function EnrollTotp({
       <AuthPage title="Turn on two-factor sign-in">
         <p className="text-sm">
           The Admin needs a code from an authenticator app at every sign-in.
-          Confirm your password to start.
+          {hasPassword && " Confirm your password to start."}
         </p>
         <form className="flex flex-col gap-4" onSubmit={onPassword}>
-          <Field
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-          />
+          {hasPassword && (
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+            />
+          )}
           {error && <FormMessage>{error}</FormMessage>}
           <Button type="submit" disabled={pending}>
             Continue

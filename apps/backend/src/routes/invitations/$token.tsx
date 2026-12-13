@@ -8,11 +8,15 @@ import {
   FormMessage,
 } from "@workspace/ui/components/auth-form"
 import { EnrollTotp } from "@/components/enroll-totp"
+import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
 import { getInvitationStage } from "@/server/invitations"
 
 export const Route = createFileRoute("/invitations/$token")({
+  // error=…: a Google sign-in from this page failed (Better Auth's OAuth error code).
+  validateSearch: (search: Record<string, unknown>): { error?: string } =>
+    typeof search.error === "string" ? { error: search.error } : {},
   loader: ({ params }) => getInvitationStage({ data: { token: params.token } }),
   component: Invitation,
 })
@@ -37,7 +41,8 @@ const CLOSED: Record<string, { title: string; body: string }> = {
  * then accept to turn the Staff role on. The server checks every step again.
  */
 function Invitation() {
-  const { invitation, stage } = Route.useLoaderData()
+  const data = Route.useLoaderData()
+  const { invitation, stage } = data
   const { token } = Route.useParams()
   const router = useRouter()
   const refresh = () => router.invalidate()
@@ -62,7 +67,9 @@ function Invitation() {
   if (stage === "wrong-account") {
     return <WrongAccount email={invitation.email} onSignedOut={refresh} />
   }
-  if (stage === "enroll") return <EnrollTotp onEnrolled={refresh} />
+  if (data.stage === "enroll") {
+    return <EnrollTotp onEnrolled={refresh} hasPassword={data.hasPassword} />
+  }
   if (stage === "accept") {
     return <Accept token={token} role={invitation.role} />
   }
@@ -82,6 +89,7 @@ function SignInOrUp({
   onSignedIn: () => Promise<void>
 }) {
   const { error, pending, run } = useAuthAction()
+  const { error: googleError } = Route.useSearch()
   const [mode, setMode] = useState<"sign-up" | "sign-in" | "code">("sign-up")
   const [checkEmail, setCheckEmail] = useState(false)
 
@@ -169,6 +177,18 @@ function SignInOrUp({
       >
         {signingUp ? "I already have an Account" : "Create a new Account"}
       </Button>
+      {/* Google signs in to an existing Account only; it never creates one. */}
+      {googleError && (
+        <FormMessage>
+          {googleError === "signup_disabled"
+            ? "No Account uses that Google email yet. Create one with a password."
+            : googleErrorMessage(googleError)}
+        </FormMessage>
+      )}
+      <GoogleButton
+        callbackURL={`/invitations/${token}`}
+        errorCallbackURL={`/invitations/${token}`}
+      />
     </AuthPage>
   )
 }

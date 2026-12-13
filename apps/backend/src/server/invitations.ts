@@ -15,6 +15,7 @@ export const getPendingInvitations = createServerFn({ method: "GET" })
  * - account: sign in or sign up (no Admin session, or one that must prove its factor)
  * - wrong-account: signed in with an email the invitation isn't for
  * - enroll: signed in with the invited email, no second factor enrolled yet
+ *   (`hasPassword`: whether enrolling asks for the password)
  * - accept: signed in with the invited email and a second factor verified
  * The token is the secret, so the invitation's own email and role may be shown.
  */
@@ -41,8 +42,13 @@ export const getInvitationStage = createServerFn({ method: "GET" })
       return { invitation, stage: "accept" } as const
     }
     // A pending session for an Account that already has TOTP signs in again.
+    if (found.user.twoFactorEnabled) {
+      return { invitation, stage: "account" } as const
+    }
+    const accounts = await auth.api.listUserAccounts({ headers })
     return {
       invitation,
-      stage: found.user.twoFactorEnabled ? "account" : "enroll",
+      stage: "enroll",
+      hasPassword: accounts.some((a) => a.providerId === "credential"),
     } as const
   })
