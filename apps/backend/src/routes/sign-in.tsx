@@ -8,16 +8,34 @@ import {
   FormMessage,
 } from "@workspace/ui/components/auth-form"
 import { usePasskeySignIn } from "@workspace/ui/components/passkeys"
+import { GoogleButton, googleErrorMessage } from "@/components/google-button"
 import { TotpCodeForm } from "@/components/totp-code-form"
 import { useAuthAction } from "@/components/use-auth-action"
 
-export const Route = createFileRoute("/sign-in")({ component: SignIn })
+export const Route = createFileRoute("/sign-in")({
+  // step=totp: Google sign-in came back and the TOTP code is next.
+  // error=…: Google sign-in failed (Better Auth's OAuth error code).
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { step?: "totp"; error?: string } => ({
+    ...(search.step === "totp" ? { step: "totp" } : {}),
+    ...(typeof search.error === "string" ? { error: search.error } : {}),
+  }),
+  component: SignIn,
+})
 
-/** Admin sign-in: email + password, then the TOTP code; or a passkey alone. */
+/**
+ * Admin sign-in: email + password or Google, then the TOTP code from an
+ * authenticator app; or a passkey alone.
+ */
 function SignIn() {
   const router = useRouter()
-  const [step, setStep] = useState<"password" | "totp">("password")
+  const search = Route.useSearch()
+  const [step, setStep] = useState<"password" | "totp">(
+    search.step ?? "password"
+  )
   const { error, pending, run } = useAuthAction()
+  const googleError = googleErrorMessage(search.error)
   // The root route decides where a session goes: home, no Admin access, or back here.
   const enter = () => router.navigate({ to: "/" })
   const passkey = usePasskeySignIn(adminAuthClient, enter)
@@ -59,10 +77,13 @@ function SignIn() {
           type="password"
           autoComplete="current-password"
         />
-        {error && <FormMessage>{error}</FormMessage>}
+        {(error ?? googleError) && (
+          <FormMessage>{error ?? googleError}</FormMessage>
+        )}
         <Button type="submit" disabled={pending}>
           Continue
         </Button>
+        <GoogleButton />
       </form>
       {passkey.error && <FormMessage>{passkey.error}</FormMessage>}
       <Button
