@@ -1,6 +1,9 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
+import { findOptions } from "./options"
 import { products, variants } from "./schema"
+import { findCombinations } from "./variants"
 import type { CatalogDb } from "./db"
+import type { Option } from "./options"
 import type { Fulfilment } from "./variants"
 
 /** A Variant as shoppers see it: only available Variants with a price. */
@@ -9,6 +12,8 @@ export type PageVariant = {
   price: number
   compareAtPrice: number | null
   fulfilment: Fulfilment
+  /** One value id per Option of the page, in Option order. */
+  optionValueIds: string[]
 }
 
 export type ProductPage = {
@@ -17,6 +22,11 @@ export type ProductPage = {
   description: string
   /** True for an Archived Product: its page loads but it can't be bought. */
   unavailable: boolean
+  /**
+   * One picker per Option, in the order Staff chose, with only the values
+   * some offered Variant has. Empty for a Product with no Options.
+   */
+  options: Option[]
   variants: PageVariant[]
 }
 
@@ -44,7 +54,7 @@ export function storefrontQueries(db: CatalogDb) {
         )
       if (!product) return null
 
-      const offered = await db
+      const rows = await db
         .select({
           id: variants.id,
           price: variants.price,
@@ -60,15 +70,34 @@ export function storefrontQueries(db: CatalogDb) {
           )
         )
         .orderBy(asc(variants.createdAt), asc(variants.id))
+      const [allOptions, combinations] = await Promise.all([
+        findOptions(db, product.id),
+        findCombinations(db, product.id),
+      ])
+
+      const offered: PageVariant[] = rows.flatMap(({ price, ...variant }) =>
+        price === null
+          ? []
+          : [
+              {
+                ...variant,
+                price,
+                optionValueIds: combinations.get(variant.id) ?? [],
+              },
+            ]
+      )
+      const offeredValues = new Set(offered.flatMap((v) => v.optionValueIds))
 
       return {
         slug: product.slug,
         name: product.name,
         description: product.description,
         unavailable: product.status === "archived",
-        variants: offered.flatMap(({ price, ...variant }) =>
-          price === null ? [] : [{ ...variant, price }]
-        ),
+        options: allOptions.map((option) => ({
+          ...option,
+          values: option.values.filter((value) => offeredValues.has(value.id)),
+        })),
+        variants: offered,
       }
     },
   }

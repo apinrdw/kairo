@@ -164,6 +164,7 @@ describe("Setting a Variant's price, fulfilment and Stock", () => {
         fulfilment: "physical",
         stock: 12,
         available: true,
+        optionValueIds: [],
       },
     })
   })
@@ -204,7 +205,10 @@ describe("Setting a Variant's price, fulfilment and Stock", () => {
       price,
     })
 
-    expect(updated).toMatchObject({ ok: false, error: { code: "invalid-price" } })
+    expect(updated).toMatchObject({
+      ok: false,
+      error: { code: "invalid-price" },
+    })
   })
 
   it("requires Stock for a Physical Variant", async () => {
@@ -229,7 +233,10 @@ describe("Setting a Variant's price, fulfilment and Stock", () => {
       stock,
     })
 
-    expect(updated).toMatchObject({ ok: false, error: { code: "invalid-stock" } })
+    expect(updated).toMatchObject({
+      ok: false,
+      error: { code: "invalid-stock" },
+    })
   })
 
   it("forbids Stock on a Digital Variant", async () => {

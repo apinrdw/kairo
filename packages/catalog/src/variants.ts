@@ -1,6 +1,23 @@
-import { asc, eq } from "drizzle-orm"
+import {
+  and,
+  asc,
+  countDistinct,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm"
+import { alias } from "drizzle-orm/sqlite-core"
 import { fail, ok } from "./result"
-import { variants } from "./schema"
+import {
+  optionValues,
+  options,
+  products,
+  variantOptionValues,
+  variants,
+} from "./schema"
 import type { CatalogDb } from "./db"
 import type { Result } from "./result"
 
@@ -16,6 +33,8 @@ export type Variant = {
   /** Physical Variants only; null for Digital ones. */
   stock: number | null
   available: boolean
+  /** One Option value id per Option of its Product, in Option order. */
+  optionValueIds: string[]
 }
 
 export type VariantPricing = {
@@ -34,19 +53,213 @@ const variantColumns = {
   available: variants.available,
 }
 
-export function findVariants(
+export async function findVariants(
   db: CatalogDb,
   productId: string
 ): Promise<Variant[]> {
-  return db
-    .select(variantColumns)
-    .from(variants)
-    .where(eq(variants.productId, productId))
-    .orderBy(asc(variants.createdAt), asc(variants.id))
+  const [rows, combinations] = await Promise.all([
+    db
+      .select(variantColumns)
+      .from(variants)
+      .where(eq(variants.productId, productId))
+      .orderBy(asc(variants.createdAt), asc(variants.id)),
+    findCombinations(db, productId),
+  ])
+  return rows.map((row) => ({
+    ...row,
+    optionValueIds: combinations.get(row.id) ?? [],
+  }))
 }
+
+/** Each Variant's Option value ids of one Product, in Option order. */
+export async function findCombinations(
+  db: CatalogDb,
+  productId: string
+): Promise<Map<string, string[]>> {
+  const rows = await db
+    .select({
+      variantId: variantOptionValues.variantId,
+      optionValueId: variantOptionValues.optionValueId,
+    })
+    .from(variantOptionValues)
+    .innerJoin(options, eq(options.id, variantOptionValues.optionId))
+    .where(eq(options.productId, productId))
+    .orderBy(asc(options.position), asc(options.id))
+
+  const combinations = new Map<string, string[]>()
+  for (const row of rows) {
+    const ids = combinations.get(row.variantId) ?? []
+    ids.push(row.optionValueId)
+    combinations.set(row.variantId, ids)
+  }
+  return combinations
+}
+
+/** A Variant's combination as stored: its value ids sorted, comma-joined. */
+const optionKey = (optionValueIds: string[]) =>
+  [...optionValueIds].sort().join(",")
 
 export function variantCommands(db: CatalogDb) {
   return {
+    /**
+     * Staff: create a Variant for one combination of Option values, exactly
+     * one value per Option of its Product, unless a Variant already has that
+     * combination. It starts Physical, with no price yet and no Stock.
+     */
+    async createVariant(input: {
+      productId: string
+      optionValueIds: string[]
+    }): Promise<Result<Variant>> {
+      const ids = [...new Set(input.optionValueIds)]
+      const variantId = crypto.randomUUID()
+      const key = optionKey(ids)
+
+      // Both rules sit inside the statements (ADR 0002): the values must
+      // cover every Option of the Product once, and the unique
+      // (productId, optionKey) index refuses a taken combination.
+      const optionCount = db
+        .select({ count: sql<number>`count(*)` })
+        .from(options)
+        .where(eq(options.productId, products.id))
+      const coveredOptions = db
+        .select({ count: countDistinct(optionValues.optionId) })
+        .from(optionValues)
+        .innerJoin(options, eq(options.id, optionValues.optionId))
+        .where(
+          and(eq(options.productId, products.id), inArray(optionValues.id, ids))
+        )
+      const [inserted] = await db.batch([
+        db
+          .insert(variants)
+          .select(
+            db
+              .select({
+                id: sql<string>`${variantId}`.as("id"),
+                productId: products.id,
+                stock: sql<number>`0`.as("stock"),
+                optionKey: sql<string>`${key}`.as("optionKey"),
+                createdAt: sql<number>`${Date.now()}`.as("createdAt"),
+              })
+              .from(products)
+              .where(
+                and(
+                  eq(products.id, input.productId),
+                  sql`(${optionCount}) = ${ids.length}`,
+                  sql`(${coveredOptions}) = ${ids.length}`
+                )
+              )
+          )
+          .onConflictDoNothing()
+          .returning({ id: variants.id }),
+        db.insert(variantOptionValues).select(
+          db
+            .select({
+              variantId: variants.id,
+              optionId: optionValues.optionId,
+              optionValueId: optionValues.id,
+            })
+            .from(optionValues)
+            .innerJoin(variants, eq(variants.id, variantId))
+            .where(inArray(optionValues.id, ids))
+        ),
+      ])
+      if (inserted.length > 0) {
+        const created = (await findVariants(db, input.productId)).find(
+          (variant) => variant.id === variantId
+        )
+        if (created) return ok(created)
+      }
+
+      const [existing] = await db
+        .select({ id: products.id, taken: variants.id })
+        .from(products)
+        .leftJoin(
+          variants,
+          and(eq(variants.productId, products.id), eq(variants.optionKey, key))
+        )
+        .where(eq(products.id, input.productId))
+      if (!existing) {
+        return fail({
+          code: "product-not-found",
+          id: input.productId,
+          message: "That Product no longer exists.",
+        })
+      }
+      if (existing.taken) {
+        return fail({
+          code: "combination-taken",
+          message: "Another Variant already has that combination.",
+        })
+      }
+      return fail({
+        code: "invalid-combination",
+        message: "Choose exactly one value for each Option of the Product.",
+      })
+    },
+
+    /**
+     * Staff: remove a Variant from a Product that is Draft and has never
+     * been Published. A Product always keeps at least one Variant.
+     */
+    async removeVariant(input: { id: string }): Promise<Result<null>> {
+      const other = alias(variants, "other")
+      const [deleted] = await db
+        .delete(variants)
+        .where(
+          and(
+            eq(variants.id, input.id),
+            exists(
+              db
+                .select({ id: products.id })
+                .from(products)
+                .where(
+                  and(
+                    eq(products.id, variants.productId),
+                    eq(products.status, "draft"),
+                    isNull(products.publishedAt)
+                  )
+                )
+            ),
+            exists(
+              db
+                .select({ id: other.id })
+                .from(other)
+                .where(
+                  and(
+                    eq(other.productId, variants.productId),
+                    ne(other.id, variants.id)
+                  )
+                )
+            )
+          )
+        )
+        .returning({ id: variants.id })
+      if (deleted) return ok(null)
+
+      const [found] = await db
+        .select({
+          productId: products.id,
+          status: products.status,
+          publishedAt: products.publishedAt,
+        })
+        .from(variants)
+        .innerJoin(products, eq(products.id, variants.productId))
+        .where(eq(variants.id, input.id))
+      if (!found) return variantNotFound(input.id)
+      if (found.status !== "draft" || found.publishedAt) {
+        return fail({
+          code: "variants-locked",
+          productId: found.productId,
+          message:
+            "Variants can't be removed once the Product has been Published.",
+        })
+      }
+      return fail({
+        code: "last-variant",
+        message: "That would remove the Product's last Variant.",
+      })
+    },
+
     /** Staff: set a Variant's price, Compare-at price, fulfilment and Stock. */
     async updateVariant(
       input: VariantPricing & { id: string }
@@ -58,17 +271,24 @@ export function variantCommands(db: CatalogDb) {
         .update(variants)
         .set(pricing.value)
         .where(eq(variants.id, input.id))
-        .returning(variantColumns)
-      return updated
-        ? ok(updated)
-        : fail({
-            code: "variant-not-found",
-            id: input.id,
-            message: "That Variant no longer exists.",
-          })
+        .returning({ ...variantColumns, productId: variants.productId })
+      if (!updated) return variantNotFound(input.id)
+      const { productId, ...variant } = updated
+      const combinations = await findCombinations(db, productId)
+      return ok({
+        ...variant,
+        optionValueIds: combinations.get(variant.id) ?? [],
+      })
     },
   }
 }
+
+const variantNotFound = (id: string) =>
+  fail({
+    code: "variant-not-found",
+    id,
+    message: "That Variant no longer exists.",
+  })
 
 const isWholeAmount = (n: number) => Number.isSafeInteger(n) && n >= 0
 

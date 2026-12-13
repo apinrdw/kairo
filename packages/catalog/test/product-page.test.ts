@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 import { createCatalog } from "../src/index"
 import { formatPrice } from "../src/format"
-import type { ProductStatus } from "../src/index"
+import type { ProductStatus, Result } from "../src/index"
 
 const catalog = () => createCatalog(env.DB)
 
@@ -17,15 +17,97 @@ describe("The Storefront Product page", () => {
       name: "The Novel",
       description: "A long story.",
       unavailable: false,
+      options: [],
       variants: [
         {
           id: expect.any(String),
           price: 150_000,
           compareAtPrice: 200_000,
           fulfilment: "digital",
+          optionValueIds: [],
         },
       ],
     })
+  })
+
+  it("shows each Option with the values its Variants offer, and each Variant's values", async () => {
+    const created = await catalog().createProduct({ name: "Tee" })
+    if (!created.ok) throw new Error(created.error.message)
+    const { id } = created.value
+    const size = succeeded(
+      await catalog().addOption({
+        productId: id,
+        name: "Size",
+        values: ["S", "M"],
+      })
+    )
+    const colour = succeeded(
+      await catalog().addOption({
+        productId: id,
+        name: "Colour",
+        values: ["Red", "Blue"],
+      })
+    )
+    const [s, m] = size.values.map((value) => value.id)
+    const [red, blue] = colour.values.map((value) => value.id)
+    const variant = (optionValueIds: (string | undefined)[]) =>
+      catalog().createVariant({
+        productId: id,
+        optionValueIds: optionValueIds.map((v) => v ?? ""),
+      })
+    succeeded(await variant([m, red]))
+    succeeded(await variant([m, blue])) // never priced
+    const [sRed, mRed] = succeeded(await catalog().getProduct({ id })).variants
+    succeeded(
+      await catalog().updateVariant({
+        id: sRed?.id ?? "",
+        price: 100_000,
+        compareAtPrice: null,
+        fulfilment: "physical",
+        stock: 3,
+      })
+    )
+    succeeded(
+      await catalog().updateVariant({
+        id: mRed?.id ?? "",
+        price: 120_000,
+        compareAtPrice: 150_000,
+        fulfilment: "digital",
+        stock: null,
+      })
+    )
+    succeeded(await catalog().changeProductStatus({ id, status: "published" }))
+
+    const page = await catalog().getProductPage({ slug: "tee" })
+
+    // Blue has no Variant shoppers can buy (M/Blue has no price), so it's left out.
+    expect(page?.options).toEqual([
+      {
+        id: size.id,
+        name: "Size",
+        values: [
+          { id: s, label: "S" },
+          { id: m, label: "M" },
+        ],
+      },
+      { id: colour.id, name: "Colour", values: [{ id: red, label: "Red" }] },
+    ])
+    expect(page?.variants).toEqual([
+      {
+        id: expect.any(String),
+        price: 100_000,
+        compareAtPrice: null,
+        fulfilment: "physical",
+        optionValueIds: [s, red],
+      },
+      {
+        id: expect.any(String),
+        price: 120_000,
+        compareAtPrice: 150_000,
+        fulfilment: "digital",
+        optionValueIds: [m, red],
+      },
+    ])
   })
 
   it("still loads an Archived Product's page, marked unavailable", async () => {
@@ -57,6 +139,11 @@ describe("Price formatting", () => {
     expect(formatPrice(rupiah).replace(/\u00a0/g, " ")).toBe(shown)
   })
 })
+
+function succeeded<T>(result: Result<T>): T {
+  if (!result.ok) throw new Error(result.error.message)
+  return result.value
+}
 
 async function productWithStatus(status: ProductStatus) {
   const created = await catalog().createProduct({

@@ -36,6 +36,20 @@ export type DomainError =
   | { code: "stock-required"; message: string }
   | { code: "stock-not-allowed"; message: string }
   | { code: "invalid-stock"; message: string }
+  | { code: "invalid-option-name"; message: string }
+  | { code: "invalid-option-value"; message: string }
+  | { code: "option-needs-a-value"; message: string }
+  | { code: "option-name-taken"; name: string; message: string }
+  | { code: "option-value-taken"; label: string; message: string }
+  | { code: "option-not-found"; id: string; message: string }
+  | { code: "option-value-not-found"; id: string; message: string }
+  | { code: "options-locked"; productId: string; message: string }
+  | { code: "option-values-locked"; productId: string; message: string }
+  | { code: "invalid-option-order"; message: string }
+  | { code: "invalid-combination"; message: string }
+  | { code: "combination-taken"; message: string }
+  | { code: "variants-locked"; productId: string; message: string }
+  | { code: "last-variant"; message: string }
 
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value })
 
