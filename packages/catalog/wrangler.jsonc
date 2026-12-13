@@ -1,0 +1,18 @@
+// Not a deployed Worker. This config lets the catalog package apply its
+// migrations to the shared local D1 and gives the tests their D1 binding.
+// Keep the d1_databases entry identical to the one in each app's wrangler.jsonc.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "kairo-catalog",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kairo",
+      "database_id": "00000000-0000-4000-8000-00000000d1d1",
+      "migrations_dir": "migrations",
+      "migrations_pattern": "migrations/*/migration.sql",
+    },
+  ],
+}

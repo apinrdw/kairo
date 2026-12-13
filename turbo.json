@@ -16,6 +16,12 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
+    "test": {
+      "outputs": []
+    },
+    "db:migrate:local": {
+      "cache": false
+    },
     "dev": {
       "cache": false,
       "persistent": true

@@ -8,6 +8,8 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "db:migrate:local": "turbo db:migrate:local",
     "fallow": "fallow",
     "fallow:audit": "fallow audit"
   },
