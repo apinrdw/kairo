@@ -2,8 +2,11 @@ import { betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins/two-factor"
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 import { verifyEmail } from "@workspace/email"
+import { totpManagementGuard } from "./factor-guard"
+import { invitationsPlugin } from "./invitations"
 import { setupPlugin } from "./setup"
 import { emailSender, sharedOptions } from "./shared"
+import { FRESH_AGE_SECONDS } from "./staff"
 import type { AuthDeps, AuthEnv } from "./shared"
 
 export interface AdminAuthEnv extends AuthEnv {
@@ -51,7 +54,7 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
       // Absolute lifetime: using the Admin never extends a session.
       disableSessionRefresh: true,
       // Sensitive actions need a session younger than 10 minutes (from session.createdAt).
-      freshAge: 10 * 60,
+      freshAge: FRESH_AGE_SECONDS,
     },
     databaseHooks: {
       session: {
@@ -87,7 +90,13 @@ export function createAdminAuth(env: AdminAuthEnv, deps: AuthDeps = {}) {
         issuer: "Kairo Admin",
         backupCodeOptions: { amount: 10 },
       }),
+      totpManagementGuard(env.DB),
       setupPlugin({ db: env.DB, setupToken: env.ADMIN_SETUP_TOKEN }),
+      invitationsPlugin({
+        db: env.DB,
+        appUrl: env.BETTER_AUTH_URL,
+        sendEmail,
+      }),
       // Must stay last: lets auth.api calls in server functions set cookies.
       tanstackStartCookies(),
     ],

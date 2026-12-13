@@ -6,6 +6,7 @@ import {
   sessionMiddleware,
 } from "better-auth/api"
 import * as z from "zod"
+import { createPasswordAccount } from "./new-account"
 import { timingSafeEqual } from "node:crypto"
 
 /** Whether any Account holds the Owner role. While none does, the setup wizard is open. */
@@ -75,40 +76,9 @@ export function setupPlugin({
         },
         async (ctx) => {
           await guard(ctx.body.setupToken)
-          const email = ctx.body.email.toLowerCase()
-          const { minPasswordLength, maxPasswordLength } =
-            ctx.context.password.config
-          const { password } = ctx.body
-          if (
-            password.length < minPasswordLength ||
-            password.length > maxPasswordLength
-          ) {
-            throw new APIError("BAD_REQUEST", {
-              code: "INVALID_PASSWORD_LENGTH",
-              message: `Use a password of ${minPasswordLength} to ${maxPasswordLength} characters.`,
-            })
-          }
-          if (await ctx.context.internalAdapter.findUserByEmail(email)) {
-            // The person signs in to their existing Account instead (spec, setup step 2).
-            throw new APIError("CONFLICT", {
-              code: "ACCOUNT_EXISTS",
-              message:
-                "An Account with this email exists. Sign in to it instead.",
-            })
-          }
-          const user = await ctx.context.internalAdapter.createUser(
-            {
-              email,
-              name: ctx.body.name,
-              emailVerified: false,
-            },
-            { method: "email-password" }
-          )
-          await ctx.context.internalAdapter.linkAccount({
-            userId: user.id,
-            providerId: "credential",
-            accountId: user.id,
-            password: await ctx.context.password.hash(password),
+          const user = await createPasswordAccount(ctx, {
+            ...ctx.body,
+            emailVerified: false,
           })
           await sendVerificationEmailFn(
             { ...ctx, body: { callbackURL: "/setup" } },

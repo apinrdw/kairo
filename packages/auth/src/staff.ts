@@ -2,38 +2,53 @@ import { hasPermission, isStaffRole } from "./access"
 import type { Permission, StaffRole } from "./access"
 import type { AdminAuth } from "./admin"
 
-/** A signed-in Admin session and its Account, as Better Auth returns them. */
-export type Session = NonNullable<Awaited<ReturnType<AdminAuth["api"]["getSession"]>>>
+/** Sensitive Staff actions need a session younger than this (spec 0001, "Fresh session"). */
+export const FRESH_AGE_SECONDS = 10 * 60
 
-export type StaffAccess =
-  | {
-      ok: true
-      role: StaffRole
-      user: Session["user"]
-      session: Session["session"]
-    }
-  | {
-      ok: false
-      /**
-       * signed-out: no Admin session (none, expired, or one the Storefront created).
-       * second-factor-required: signed in, but no TOTP code verified for this session.
-       * no-access: the Account holds no Staff role.
-       * forbidden: the Staff role lacks the permission.
-       */
-      reason:
-        "signed-out" | "second-factor-required" | "no-access" | "forbidden"
-    }
+/** A signed-in Admin session and its Account, as Better Auth returns them. */
+export type Session = NonNullable<
+  Awaited<ReturnType<AdminAuth["api"]["getSession"]>>
+>
 
 /**
- * The one Staff check every Admin request goes through (spec 0001, "Enforcement").
- * Pass the request headers; `permission` is checked against the Staff role.
+ * signed-out: no Admin session (none, expired, or one the Storefront created).
+ * second-factor-required: signed in, but no second factor verified for this session.
+ * no-access: the Account holds no Staff role.
+ * forbidden: the Staff role lacks the permission.
+ * stale-session: a sensitive action, and the session is older than 10 minutes.
  */
-export async function staffAccess(
-  auth: AdminAuth,
-  headers: Headers,
-  permission?: Permission
-): Promise<StaffAccess> {
-  const found = await auth.api.getSession({ headers })
+export type StaffDenial =
+  | "signed-out"
+  | "second-factor-required"
+  | "no-access"
+  | "forbidden"
+  | "stale-session"
+
+type SignedIn = {
+  session: { app?: unknown; mfaPending?: unknown; createdAt: Date | string }
+  user: { id: string; role?: unknown }
+}
+
+type Verdict<S extends SignedIn> =
+  | { ok: true; role: StaffRole; user: S["user"]; session: S["session"] }
+  | { ok: false; reason: StaffDenial }
+
+export type StaffAccess = Verdict<Session>
+
+export interface StaffCheckOptions {
+  /** Also require a session younger than 10 minutes (invite, change role, remove...). */
+  fresh?: boolean
+}
+
+/**
+ * The Staff rules applied to a session Better Auth already loaded. `staffAccess` uses
+ * it for requests; Admin auth endpoints use it on `ctx.context.session`.
+ */
+export function staffVerdict<S extends SignedIn>(
+  found: S | null | undefined,
+  permission?: Permission,
+  options: StaffCheckOptions = {}
+): Verdict<S> {
   // Both apps sign cookies with the same secret, so a Storefront token replayed under
   // the Admin cookie name verifies; the session's app tag is what rejects it.
   if (!found || found.session.app !== "admin") {
@@ -47,7 +62,25 @@ export async function staffAccess(
   if (permission && !hasPermission(user.role, permission)) {
     return { ok: false, reason: "forbidden" }
   }
+  const age = Date.now() - new Date(session.createdAt).getTime()
+  if (options.fresh && !(age < FRESH_AGE_SECONDS * 1000)) {
+    return { ok: false, reason: "stale-session" }
+  }
   return { ok: true, role: user.role, user, session }
+}
+
+/**
+ * The one Staff check every Admin request goes through (spec 0001, "Enforcement").
+ * Pass the request headers; `permission` is checked against the Staff role.
+ */
+export async function staffAccess(
+  auth: AdminAuth,
+  headers: Headers,
+  permission?: Permission,
+  options?: StaffCheckOptions
+): Promise<StaffAccess> {
+  const found = await auth.api.getSession({ headers })
+  return staffVerdict(found, permission, options)
 }
 
 export { hasOwner } from "./setup"
