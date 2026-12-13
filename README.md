@@ -21,6 +21,15 @@ npm run dev -w storefront   # start only the Storefront
 npm run dev -w backend      # start only the Admin
 ```
 
+The Admin requires a Staff sign-in. Create the first Staff account in the local D1 (`npm run dev` applies the migrations first; otherwise run `npm run db:migrate:local`):
+
+```bash
+npm run seed:staff -- --email you@example.com --password 'at least 8 chars' --name You
+npm run seed:staff -- --email you@example.com --password '…' --remote   # the real D1 (needs `wrangler login`)
+```
+
+A deployed Admin needs the `BETTER_AUTH_SECRET` secret (`wrangler secret put BETTER_AUTH_SECRET`) and a `BETTER_AUTH_URL` var with its public origin.
+
 ## Checks and builds
 
 ```bash
