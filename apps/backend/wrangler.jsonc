@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kairo-admin",
+  "compatibility_date": "2026-12-01",
+  // Required: Better Auth hashes passwords with node:crypto scrypt under workerd.
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      // The SAME database in both apps (ADR 0003). Placeholder id until `wrangler d1 create kairo`
+      // runs for production; locally the id only has to match between the two apps.
+      "binding": "DB",
+      "database_name": "kairo",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "../../packages/db/migrations",
+    },
+  ],
+  "vars": {
+    "BETTER_AUTH_URL": "http://localhost:3001",
+  },
+}
