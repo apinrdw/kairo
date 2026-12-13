@@ -1,4 +1,4 @@
-import * as React from "react"
+import type * as React from "react"
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
